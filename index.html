@@ -1500,7 +1500,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
         function copySql() { navigator.clipboard.writeText(SYNC_SQL).then(() => toast('SQL kopyalandı.')); }
 
         // ===== Google ile giriş + Drive (appDataFolder) eşitleme =====
-        const GOOGLE_CLIENT_ID = '';   // Yayına alırken buraya OAuth Client ID yapıştır
+        const GOOGLE_CLIENT_ID = '430168074441-ptb2cp0ovbp3ccb2v9ko9459d54sk73s.apps.googleusercontent.com';   // Yayına alırken buraya OAuth Client ID yapıştır
         const YT_API_KEY = 'AIzaSyAoCIwOEz8t9ZQMK1l9FRbIVnaOhcQBjHs';         // İstersen siteye kısıtlı YouTube anahtarını buraya yapıştır
         const IS_ADMIN = /[?&]admin/.test(location.search);
         const G_SCOPE = 'openid email https://www.googleapis.com/auth/drive.appdata';
