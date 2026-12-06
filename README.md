@@ -1,7 +1,7 @@
 # 🎯 YKS Asistanı / Takip Uygulaması
 
 <p align="center">
-  <img src="[icon-512.png]" alt="YKS Logo" width="200"/>
+  <img src="https://github.com/CNOCK/yks/blob/5f2142d776d01587b2aae57ce890eac0551e82d2/icon-192.png" alt="YKS Logo" width="200"/>
 </p>
 
 <p align="center">
