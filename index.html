@@ -975,8 +975,8 @@
             const wTotal = week.reduce((a, d) => a + dayLog(d).total, 0);
             const due = appData.reviews.filter(r => !r.done && r.due <= today()).sort((a, b) => a.due.localeCompare(b.due));
             const bd = st.lastBackup ? Math.floor((Date.now() - st.lastBackup) / 864e5) : null;
-            const welcome = (st.welcomed || (gcfg() && gcfg().on)) ? '' : `<div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-sm space-y-1"><div class="font-bold text-indigo-900 dark:text-indigo-200">Hoş geldin!</div><ul class="list-disc pl-5 font-medium text-slate-800 dark:text-slate-200 space-y-0.5"><li>Kayıtların yalnızca bu tarayıcıda saklanır. Düzenli "Yedek Al" yap.</li><li>Kamplar sekmesinden playlist ekle, Konu sekmesinden bitirdiklerini tikle, tekrarlar otomatik gelir.</li><li>Denemeleri, yanlışları ve çözdüğün soruları gir, takvimde geçmişini gör.</li>${gClientId() ? `<li>Google ile devam edersen kayıtların kendi Drive\'ında yedeklenir ve telefon ile bilgisayar arasında eşitlenir.</li>` : ''}</ul><div class="flex flex-wrap gap-2 pt-1">${gClientId() ? `<button onclick="gHeaderClick()" class="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-xl active:scale-95">Google ile devam et</button>` : ''}<button onclick="appData.settings.welcomed=true;saveData()" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl active:scale-95">${gClientId() ? 'Misafir olarak devam et' : 'Anladım'}</button></div></div>`;
-            const banner = (bd === null || bd >= 7) ? `<div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-amber-100 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-sm"><span class="font-semibold text-amber-900 dark:text-amber-200">${bd === null ? 'Henüz yedek almadın.' : bd + ' gündür yedek almadın.'} Tarayıcı verisi silinirse kayıtların gider.</span><button onclick="exportData()" class="shrink-0 px-3.5 py-2 bg-amber-700 text-white text-xs font-bold rounded-xl active:scale-95">Yedek Al</button></div>` : '';
+            const welcome = (st.welcomed || (gcfg() && gcfg().on)) ? '' : `<div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-sm space-y-1"><div class="font-bold text-indigo-900 dark:text-indigo-200">Hoş geldin!</div><ul class="list-disc pl-5 font-medium text-slate-800 dark:text-slate-200 space-y-0.5"><li>Yaptığın değişiklikler anında kaydedilir.</li><li>Kamplar sekmesinden playlist ekle, Konu sekmesinden bitirdiklerini tikle, tekrarlar otomatik gelir.</li><li>Denemeleri, yanlışları ve çözdüğün soruları gir, takvimde geçmişini gör.</li>${gClientId() ? `<li>Google ile devam edersen kayıtların kendi Drive\'ında yedeklenir ve telefon ile bilgisayar arasında eşitlenir.</li>` : ''}</ul><div class="flex flex-wrap gap-2 pt-1">${gClientId() ? `<button onclick="gHeaderClick()" class="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-xl active:scale-95">Google ile devam et</button>` : ''}<button onclick="appData.settings.welcomed=true;saveData()" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl active:scale-95">${gClientId() ? 'Misafir olarak devam et' : 'Anladım'}</button></div></div>`;
+            const banner = (!(gcfg() && gcfg().on) && gClientId() && st.welcomed && !st.loginDismissed) ? `<div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-sm"><span class="font-semibold text-slate-800 dark:text-slate-200">Google ile giriş yap, kayıtların her cihazında aynı olsun.</span><span class="flex gap-2 shrink-0"><button onclick="gHeaderClick()" class="px-3.5 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl active:scale-95">Giriş yap</button><button onclick="appData.settings.loginDismissed=true;saveData()" class="px-3 py-2 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl">Kapat</button></span></div>` : '';
             const chips = (d, kind) => { const L = dayLog(d), o = kind === 'q' ? (L.ql || {}) : L.lessons, fn = kind === 'q' ? 'delQ' : 'delStudy', u = kind === 'q' ? '' : ' dk'; const k = Object.keys(o); return k.length ? `<div class="flex flex-wrap gap-1.5">${k.map(x => `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-slate-200">${esc(x)} ${o[x]}${u}<button onclick="${fn}('${d}','${x}')" title="Geri al" class="text-slate-500 hover:text-rose-600">✕</button></span>`).join('')}</div>` : ''; };
             const goal = st.dailyGoal || 240, tm = dayLog(today()).total, qNow = dayLog(today()).q || 0, qWeek = week.reduce((a, d) => a + (dayLog(d).q || 0), 0), hit = week.filter(d => dayLog(d).total >= goal).length;
             const goalCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Günlük Hedef</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Son 7 günde ${hit} gün tuttu</span></div><div class="flex justify-between text-sm font-bold text-slate-900 dark:text-slate-100"><span>${tm} dk / ${goal} dk</span><span class="${tm >= goal ? 'text-emerald-700 dark:text-emerald-300' : 'text-indigo-700 dark:text-indigo-300'}">%${Math.min(100, Math.round(tm / goal * 100))}</span></div><div class="h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="${tm >= goal ? 'bg-emerald-600' : 'bg-indigo-600'} h-full transition-all" style="width:${Math.min(100, tm / goal * 100)}%"></div></div>${chips(today(), 'study')}<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">Hedef (dk)<input type="number" min="30" step="30" value="${goal}" onchange="appData.settings.dailyGoal=Math.max(30,+this.value||240);saveData()" class="${INP} !w-24"></label></div>`;
@@ -1425,7 +1425,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             gMarkDirty();
             const c = syncCfg(); if (!c) return;
             c.dirty = true; syncSave(c); setSyncMsg('Değişiklik bekliyor...');
-            clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500);
+            clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 600);
         }
         function syncApply(remote) {
             const imgs = {}; (appData.wrongs || []).forEach(w => { if (w.img) imgs[w.id] = w.img; });
@@ -1483,12 +1483,41 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
         const YT_API_KEY = 'AIzaSyAoCIwOEz8t9ZQMK1l9FRbIVnaOhcQBjHs';         // İstersen siteye kısıtlı YouTube anahtarını buraya yapıştır
         const IS_ADMIN = /[?&]admin/.test(location.search);
         const G_SCOPE = 'openid email https://www.googleapis.com/auth/drive.appdata';
-        let gTok = null, gExp = 0, gBusy = false, gTimer = null, gMsg = '';
+        let gTok = null, gExp = 0, gBusy = false, gTimer = null, gMsg = '', gState = 'ok', gVer = 0, gAgain = false, gLastTap = 0;
         const gcfg = () => { try { return JSON.parse(localStorage.getItem('yks_g') || 'null'); } catch (e) { return null; } };
         const gsave = c => localStorage.setItem('yks_g', JSON.stringify(c));
         const gClientId = () => GOOGLE_CLIENT_ID || localStorage.getItem('yks_gcid') || '';
         const hhmm = () => new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-        function setGMsg(m) { gMsg = m; const el = document.getElementById('g-status'); if (el) el.innerText = m; }
+
+        const dotCls = () => gState === 'err' ? 'text-rose-600 dark:text-rose-400' : gState === 'saving' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-300';
+        function setGMsg(m) {
+            gMsg = m; gState = /Eşitlenemedi|Bağlanılamadı|eksik/i.test(m) ? 'err' : /Kaydediliyor|bekliyor|Bağlanıyor/.test(m) ? 'saving' : 'ok';
+            const el = document.getElementById('g-status'); if (el) el.innerText = m; const d = document.getElementById('g-dot'); if (d) d.className = dotCls();
+        }
+        function gMarkDirty() { const c = gcfg(); if (!c || !c.on) return; c.dirty = true; gsave(c); gVer++; setGMsg('Kaydediliyor...'); clearTimeout(gTimer); gTimer = setTimeout(() => gPush(), 400); }
+        async function gMeta(id) { try { return await (await gFetch(`${D}/${id}?fields=id,modifiedTime`)).json(); } catch (e) { return null; } }
+        async function gPush(force) {
+            const c = gcfg(); if (!c || !c.on) return; if (gBusy) { gAgain = true; return; } gBusy = true; setGMsg('Kaydediliyor...');
+            try {
+                let f = c.fileId ? await gMeta(c.fileId) : null; if (!f) f = await gFind('yks_kocum.json');
+                if (f && !force && c.at && !sameT(f.modifiedTime, c.at)) { syncApply(mergeData(appData, JSON.parse(await gRead(f.id)))); toast('İki cihazdaki değişiklikler birleştirildi.'); }
+                for (const w of (appData.wrongs || [])) if (w.img && !w.imgSynced) { const old = await gFind('img_' + w.id); if (!old) await gWrite('img_' + w.id, null, w.img); w.imgSynced = true; syncApplying = true; try { localStorage.setItem('yks_kocum_v5_data', JSON.stringify(appData)); } finally { syncApplying = false; } }
+                const v = gVer, r = await gWrite('yks_kocum.json', f && f.id, JSON.stringify(syncPayload()));
+                const cc = gcfg() || c; cc.at = r.modifiedTime; cc.fileId = r.id; cc.dirty = gVer !== v; gsave(cc);
+                if (gVer !== v) gAgain = true; else setGMsg('Eşitlendi ' + hhmm());
+            } catch (e) { setGMsg(e.message === 'DRIVE_SCOPE_MISSING' ? 'Drive izni eksik. "Yeniden bağlan"a basıp Drive kutusunu işaretle.' : 'Eşitlenemedi: ' + e.message); }
+            gBusy = false; if (gAgain) { gAgain = false; setTimeout(() => gPush(), gState === 'err' ? 15000 : 50); }
+        }
+        async function gPull() {
+            const c = gcfg(); if (!c || !c.on || gBusy) return;
+            if (c.dirty) { clearTimeout(gTimer); return gPush(); }
+            try {
+                let f = c.fileId ? await gMeta(c.fileId) : null; if (!f) f = await gFind('yks_kocum.json'); if (!f) return gPush(true);
+                if (!c.at || !sameT(f.modifiedTime, c.at)) syncApply(JSON.parse(await gRead(f.id)));
+                const cc = gcfg() || c; cc.at = f.modifiedTime; cc.fileId = f.id; gsave(cc); setGMsg('Eşitlendi ' + hhmm()); gFetchImages();
+            } catch (e) { setGMsg('Eşitlenemedi: ' + e.message); }
+        }
+
         function gLoadLib() {
             return new Promise((res, rej) => {
                 if (typeof google !== 'undefined' && google.accounts) return res();
@@ -1523,34 +1552,11 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             return (await gFetch(`${U}?uploadType=multipart&fields=id,modifiedTime`, { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b },
                 body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: ['appDataFolder'] })}\r\n--${b}\r\nContent-Type: text/plain\r\n\r\n${text}\r\n--${b}--` })).json();
         }
-        function gMarkDirty() { const c = gcfg(); if (!c || !c.on) return; c.dirty = true; gsave(c); setGMsg('Değişiklik bekliyor...'); clearTimeout(gTimer); gTimer = setTimeout(() => gPush(), 2500); }
         const sameT = (a, b) => new Date(a).getTime() === new Date(b).getTime();
         async function gFetchImages() {
             const miss = (appData.wrongs || []).filter(w => w.imgSynced && !w.img).slice(0, 25); if (!miss.length) return;
             for (const w of miss) { try { const f = await gFind('img_' + w.id); if (f) w.img = await gRead(f.id); } catch (e) { break; } }
             syncApplying = true; try { localStorage.setItem('yks_kocum_v5_data', JSON.stringify(appData)); renderWrong(); lucide.createIcons(); } finally { syncApplying = false; }
-        }
-        async function gPush(force) {
-            const c = gcfg(); if (!c || !c.on || gBusy) return; gBusy = true;
-            try {
-                let f = await gFind('yks_kocum.json');
-                if (f && !force && c.at && !sameT(f.modifiedTime, c.at)) {
-                    gBusy = false; syncApply(mergeData(appData, JSON.parse(await gRead(f.id)))); c.at = f.modifiedTime; gsave(c); toast('İki cihazdaki değişiklikler birleştirildi.'); return gPush(true);
-                }
-                for (const w of (appData.wrongs || [])) if (w.img && !w.imgSynced) { const old = await gFind('img_' + w.id); if (!old) await gWrite('img_' + w.id, null, w.img); w.imgSynced = true; syncApplying = true; try { localStorage.setItem('yks_kocum_v5_data', JSON.stringify(appData)); } finally { syncApplying = false; } }
-                const r = await gWrite('yks_kocum.json', f && f.id, JSON.stringify(syncPayload()));
-                c.at = r.modifiedTime; c.dirty = false; gsave(c); setGMsg('Eşitlendi ' + hhmm());
-            } catch (e) { setGMsg('Eşitlenemedi: ' + e.message); }
-            gBusy = false;
-        }
-        async function gPull() {
-            const c = gcfg(); if (!c || !c.on || gBusy) return;
-            if (c.dirty) { clearTimeout(gTimer); return gPush(); }
-            try {
-                const f = await gFind('yks_kocum.json'); if (!f) return gPush(true);
-                if (!c.at || !sameT(f.modifiedTime, c.at)) { syncApply(JSON.parse(await gRead(f.id))); c.at = f.modifiedTime; gsave(c); }
-                setGMsg('Eşitlendi ' + hhmm()); gFetchImages();
-            } catch (e) { setGMsg(e.message === 'DRIVE_SCOPE_MISSING' ? 'Drive izni eksik. "Yeniden bağlan"a basıp Drive kutusunu işaretle.' : 'Eşitlenemedi: ' + e.message); }
         }
         async function gConnect() {
             try {
@@ -1570,7 +1576,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             const b = document.getElementById('g-header-btn'); if (!b) return; const g = gcfg();
             b.style.display = (!gClientId() && !IS_ADMIN) ? 'none' : '';
             const G = '<svg viewBox="0 0 48 48" class="w-4 h-4"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
-            b.innerHTML = g && g.on ? `${G}<span class="hidden sm:inline max-w-[140px] truncate">${esc(g.email || 'Bağlı')}</span><span class="text-emerald-700 dark:text-emerald-300">●</span>` : `${G}<span>Google ile devam et</span>`;
+            b.innerHTML = g && g.on ? `${G}<span class="hidden sm:inline max-w-[140px] truncate">${esc(g.email || 'Bağlı')}</span><span id="g-dot" class="${dotCls()}">●</span>` : `${G}<span>Google ile devam et</span>`;
             b.title = g && g.on ? 'Eşitleme açık. Ayrıntı için tıkla.' : 'Giriş yap, kayıtların Drive\'ında yedeklensin';
         }
         function gHeaderClick() {
@@ -1590,7 +1596,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                 : g && g.on ? `<div id="g-status" class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 font-semibold text-emerald-900 dark:text-emerald-200">${esc(gMsg || 'Bağlı')}</div>
                     <div class="text-xs font-medium text-slate-700 dark:text-slate-300">Hesap: <b>${esc(g.email || '-')}</b></div>
                     <div class="flex flex-wrap gap-2"><button onclick="gPush(true)" class="${BTN}">Şimdi eşitle</button><button onclick="gReconnect()" class="${btn2}">Yeniden bağlan</button><button onclick="gDisconnect()" class="${btn2}">Bağlantıyı kes</button></div>
-                    <p class="text-[11px] text-slate-600 dark:text-slate-400">Kayıtların yalnızca senin Google Drive'ında, uygulamaya özel gizli bir klasörde durur (soru fotoğrafları dahil). Bir süre sonra oturum yenilenemezse "Yeniden bağlan"a bas.</p>`
+                    <p class="text-[11px] text-slate-600 dark:text-slate-400">Kayıtların yalnızca senin Google Drive'ında, uygulamaya özel gizli bir klasörde durur (soru fotoğrafları dahil). Her değişiklik anında otomatik kaydedilir.</p>`
                 : `<p class="text-slate-700 dark:text-slate-300 font-medium">Google hesabınla giriş yap. Kayıtların kendi Drive'ında saklanır ve cihazların arasında otomatik eşitlenir. Kurulum gerekmez.</p><button onclick="gConnect()" class="${BTN} w-full">Google ile giriş yap</button>`;
             el.innerHTML = `<details ${open || !(g && g.on) && !c ? 'open' : ''} class="${CARD}"><summary class="cursor-pointer font-bold text-lg">Cihazlar Arası Eşitleme <span class="text-xs font-semibold ${(g && g.on) || c ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-600 dark:text-slate-400'}">${(g && g.on) || c ? 'açık' : 'kapalı'}</span></summary>
                 <div class="mt-4 space-y-3 text-sm">${gHtml}
@@ -1730,7 +1736,9 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             renderSyncCard(); renderGHeader(); restoreTimer(); syncPull(); gPull();
             if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
             if (document.addEventListener) {
-                document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncPull(); gPull(); } });
+                document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncPull(); gPull(); } else { const c = gcfg(); if (c && c.on && c.dirty) { clearTimeout(gTimer); gPush(); } } });
+                document.addEventListener('pointerdown', () => { const c = gcfg(); if (c && c.on && c.dirty && gState === 'err' && !gBusy && Date.now() - gLastTap > 5000) { gLastTap = Date.now(); gTok = null; gPush(); } }, { passive: true });
+                window.addEventListener && window.addEventListener('pagehide', () => { const c = gcfg(); if (c && c.on && c.dirty) gPush(); });
                 window.addEventListener && window.addEventListener('online', () => { syncPull(); gPull(); });
             }
         };
