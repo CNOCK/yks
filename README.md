@@ -1,15 +1,11 @@
 # 🎯 YKS Asistanı / Takip Uygulaması
 
 <p align="center">
-  <img src="[Proje Logonuzun veya Ekran Görüntünüzün Linki]" alt="YKS Logo" width="200"/>
+  <img src="[icon-512.png]" alt="YKS Logo" width="200"/>
 </p>
 
 <p align="center">
   YKS hazırlık sürecinde öğrencilerin hedef belirlemesi, çalışma süreçlerini takip etmesi ve motivasyonunu yüksek tutması için geliştirilmiş web tabanlı bir uygulama.
-</p>
-
-<p align="center">
-  <a href="https://cnock.github.io/yks/" target="_blank">🌐 Canlı Siteye Git</a>
 </p>
 
 ---
