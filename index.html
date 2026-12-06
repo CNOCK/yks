@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#4f46e5">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="YKS Koçum">
@@ -544,11 +546,18 @@
                     def.topics.forEach(t => { if (!(ht[def.lesson] || []).includes(t.name) && !cur.topics.some(x => x.name === t.name)) cur.topics.push(JSON.parse(JSON.stringify(t))); });
                 }
             });
-            const D = { activity: [], reviews: [], denemeler: [], wrongs: [], settings: { tyt: '2027-06-19', goals: [] } };
+            const D = { qlog: [], weekHistory: {}, activity: [], reviews: [], denemeler: [], wrongs: [], settings: { tyt: '2027-06-19', goals: [] } };
             Object.keys(D).forEach(k => { if (!appData[k]) appData[k] = D[k]; });
             const S = appData.settings;
             if (S.lastOpen !== today()) { if (S.lastOpen) appData.todayTasks = appData.todayTasks.filter(t => !t.completed).map(t => ({ ...t, late: true })); S.lastOpen = today(); }
             if (!S.goals) { S.goals = []; if (S.goalName || S.goalScore) S.goals.push({ id: 'g_old', uni: '', dept: S.goalName || 'Hedef', score: S.goalScore, rank: '' }); }
+            const mon = mondayOf(today());
+            if (!S.weekStart) S.weekStart = mon;
+            else if (S.weekStart !== mon) {
+                let done = 0, total = 0;
+                Object.values(appData.weekly || {}).forEach(a => a.forEach(t => { total++; if (t.completed) done++; t.completed = false; }));
+                appData.weekHistory[S.weekStart] = { done, total }; S.weekStart = mon;
+            }
             const L = appData.studyLogs || (appData.studyLogs = {});
             if (!L.days) { L.days = {}; if (L.todayMinutes) L.days[today()] = { total: L.todayMinutes, lessons: L.lessons || {} }; delete L.todayMinutes; delete L.lessons; }
         }
@@ -843,12 +852,12 @@
         // Sayaç / Pomodoro
         let timerInterval = null;
         let timerSeconds = 0;
-        let timerRunning = false;
+        let timerRunning = false, timerBase = 0, timerStartAt = null;
         let currentTimerMode = 'stopwatch';
 
         function setTimerMode(mode) {
             currentTimerMode = mode;
-            pauseTimer();
+            pauseTimer(); timerBase = 0; timerStartAt = null; saveTimerState();
             ['stopwatch', 'pomodoro', 'deep'].forEach(m => {
                 const btn = document.getElementById(`btn-mode-${m}`);
                 if (btn) btn.className = m === mode ? "px-3 py-1.5 rounded-xl bg-white dark:bg-slate-700 shadow-sm transition font-bold" : "px-3 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 transition font-bold";
@@ -876,35 +885,6 @@
                 let mins = Math.floor(s / 60), secs = s % 60;
                 document.getElementById('timer-display').innerText = `00:${mins.toString().padStart(2,'0')}:${secs.toString().padStart(2,'0')}`;
             }
-        }
-
-        function startTimer() {
-            if (timerRunning) return;
-            timerRunning = true;
-            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Çalışılıyor</span>';
-            lucide.createIcons();
-
-            timerInterval = setInterval(() => {
-                if (currentTimerMode === 'stopwatch') {
-                    timerSeconds++;
-                } else {
-                    if (timerSeconds > 0) timerSeconds--;
-                    else { pauseTimer(); beep(); alert('Süre doldu!'); }
-                }
-                updateTimerDisplay();
-            }, 1000);
-        }
-
-        function pauseTimer() {
-            timerRunning = false;
-            clearInterval(timerInterval);
-            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Başlat</span>';
-            lucide.createIcons();
-        }
-
-        function resetTimer() {
-            pauseTimer();
-            setTimerMode(currentTimerMode);
         }
 
         // AI Koç
@@ -975,14 +955,6 @@
         function doneReview(id) { const r = appData.reviews.find(x => x.id === id); if (r) { r.done = true; logAct('review', `${r.lesson}: ${r.topic} (${r.step}. tekrar)`); saveData(); } }
 
         // ===== Çalışma kaydı =====
-        function saveTimerLog() {
-            let m = currentTimerMode === 'stopwatch' ? Math.round(timerSeconds / 60) : Math.round(((currentTimerMode === 'pomodoro' ? 1500 : 3000) - timerSeconds) / 60);
-            if (m <= 0) { alert('Süre bulunmuyor.'); return; }
-            const lesson = document.getElementById('timer-lesson-select').value, d = today();
-            const L = appData.studyLogs.days[d] || (appData.studyLogs.days[d] = { total: 0, lessons: {} });
-            L.total += m; L.lessons[lesson] = (L.lessons[lesson] || 0) + m;
-            saveData(); alert(`${m} dakika "${lesson}" dersine kaydedildi!`); resetTimer();
-        }
         function renderStudyStats() {
             const L = dayLog(today());
             document.getElementById('total-today-study').innerText = `${L.total} dk`;
@@ -1008,18 +980,32 @@
             const chips = (d, kind) => { const L = dayLog(d), o = kind === 'q' ? (L.ql || {}) : L.lessons, fn = kind === 'q' ? 'delQ' : 'delStudy', u = kind === 'q' ? '' : ' dk'; const k = Object.keys(o); return k.length ? `<div class="flex flex-wrap gap-1.5">${k.map(x => `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-slate-200">${esc(x)} ${o[x]}${u}<button onclick="${fn}('${d}','${x}')" title="Geri al" class="text-slate-500 hover:text-rose-600">✕</button></span>`).join('')}</div>` : ''; };
             const goal = st.dailyGoal || 240, tm = dayLog(today()).total, qNow = dayLog(today()).q || 0, qWeek = week.reduce((a, d) => a + (dayLog(d).q || 0), 0), hit = week.filter(d => dayLog(d).total >= goal).length;
             const goalCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Günlük Hedef</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Son 7 günde ${hit} gün tuttu</span></div><div class="flex justify-between text-sm font-bold text-slate-900 dark:text-slate-100"><span>${tm} dk / ${goal} dk</span><span class="${tm >= goal ? 'text-emerald-700 dark:text-emerald-300' : 'text-indigo-700 dark:text-indigo-300'}">%${Math.min(100, Math.round(tm / goal * 100))}</span></div><div class="h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="${tm >= goal ? 'bg-emerald-600' : 'bg-indigo-600'} h-full transition-all" style="width:${Math.min(100, tm / goal * 100)}%"></div></div>${chips(today(), 'study')}<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">Hedef (dk)<input type="number" min="30" step="30" value="${goal}" onchange="appData.settings.dailyGoal=Math.max(30,+this.value||240);saveData()" class="${INP} !w-24"></label></div>`;
-            const qCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Çözülen Soru</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Bugün ${qNow} · 7 gün ${qWeek}</span></div><div class="flex gap-2"><select id="q-lesson" class="${INP} font-bold">${appData.curriculum.map(c => `<option>${esc(c.lesson)}</option>`).join('')}</select><input id="q-n" type="number" min="1" placeholder="Adet" class="${INP} !w-24"></div><button onclick="addQuestions()" class="${BTN} w-full">Soru Ekle</button>${chips(today(), 'q')}</div>`;
+            const q0 = appData.curriculum[0], qCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Çözülen Soru</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Bugün ${qNow} · 7 gün ${qWeek}</span></div>
+                <select id="q-lesson" onchange="qTopics()" class="${INP} font-bold">${appData.curriculum.map(c => `<option>${esc(c.lesson)}</option>`).join('')}</select>
+                <select id="q-topic" class="${INP}"><option value="">Konu seç (isteğe bağlı)</option>${q0 ? q0.topics.map(t => `<option>${esc(t.name)}</option>`).join('') : ''}</select>
+                <div class="flex gap-2"><input id="q-c" type="number" min="0" placeholder="Doğru" class="${INP}"><input id="q-w" type="number" min="0" placeholder="Yanlış" class="${INP}"></div>
+                <button onclick="addQuestions()" class="${BTN} w-full">Soru Ekle</button>${chips(today(), 'q')}</div>`;
+            const wkS = mon => { const ds = [...Array(7)].map((_, i) => addDays(mon, i)), ql = (appData.qlog || []).filter(x => ds.includes(x.d)), c = ql.reduce((a, x) => a + x.c, 0), w = ql.reduce((a, x) => a + x.w, 0);
+                return { m: ds.reduce((a, d) => a + dayLog(d).total, 0), q: ds.reduce((a, d) => a + (dayLog(d).q || 0), 0), hit: ds.filter(d => dayLog(d).total >= goal).length, acc: c + w ? c / (c + w) * 100 : null, tp: (appData.activity || []).filter(a => a.type === 'topic' && ds.includes(a.d)).length }; };
+            const m0 = mondayOf(today()), m1 = addDays(m0, -7), A = wkS(m0), B = wkS(m1), wt = Object.values(appData.weekly).flat(), wd = wt.filter(t => t.completed).length, H = appData.weekHistory[m1];
+            const dl = (a, b, f = x => x) => b == null || a == null ? '' : `<span class="${a >= b ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'} font-bold">${a >= b ? '▲' : '▼'}</span>`;
+            const row = (l, a, b, f = x => x) => `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50"><div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">${l}</div><div class="text-lg font-black text-slate-900 dark:text-slate-100">${a == null ? '-' : f(a)} ${dl(a, b)}</div><div class="text-[11px] font-medium text-slate-600 dark:text-slate-400">geçen hafta ${b == null ? '-' : f(b)}</div></div>`;
+            const weekCard = `<div class="${CARD}"><h3 class="font-bold text-lg mb-3">Haftalık Özet <span class="text-xs font-medium text-slate-600 dark:text-slate-400">(bu hafta, geçen haftayla)</span></h3><div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+                ${row('Çalışma', A.m / 60, B.m / 60, x => x.toFixed(1) + ' sa')}${row('Çözülen soru', A.q, B.q)}${row('Doğruluk', A.acc, B.acc, x => '%' + x.toFixed(0))}${row('Hedef tutan gün', A.hit, B.hit)}${row('Biten konu', A.tp, B.tp)}
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50"><div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">Haftalık görevler</div><div class="text-lg font-black text-slate-900 dark:text-slate-100">${wd} / ${wt.length}</div><div class="text-[11px] font-medium text-slate-600 dark:text-slate-400">geçen hafta ${H ? H.done + ' / ' + H.total : '-'}</div></div></div></div>`;
+            const wk = weakTopics(), weakCard = `<div class="${CARD} space-y-2"><h3 class="font-bold text-lg">Zayıf Konular</h3>${wk.slice(0, 5).map((o, i) => `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-xs"><span class="font-semibold text-slate-900 dark:text-slate-100 min-w-0 break-words">${esc(o.lesson)}: ${esc(o.topic)}<br><span class="text-rose-800 dark:text-rose-300">%${(o.acc * 100).toFixed(0)} doğruluk · ${o.n} soru</span></span><button onclick="addWeakTask(${i})" class="shrink-0 px-2.5 py-1 bg-rose-700 text-white rounded-lg font-bold">Plana ekle</button></div>`).join('') || '<div class="text-xs text-slate-600 dark:text-slate-400 py-4 text-center">Konu seçerek doğru/yanlış girdikçe en az 10 sorusu olan ve %70 altı kalan konular burada çıkar.</div>'}</div>`;
             const stat = (l, v, sub, c) => `<div class="${CARD} !p-4"><div class="text-xs font-semibold text-slate-600 dark:text-slate-400">${l}</div><div class="text-2xl font-black ${c}">${v}</div><div class="text-[11px] text-slate-600 dark:text-slate-400 font-medium">${sub}</div></div>`;
             el.innerHTML = `
             ${welcome}${banner}<div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                ${stat('TYT\'ye Kalan', days > 0 ? days + ' gün' : 'Sınav günü', `<input type="date" value="${st.tyt}" onchange="appData.settings.tyt=this.value;saveData()" class="bg-transparent text-[11px] font-bold">`, 'text-rose-600 dark:text-rose-400')}
+                ${stat('Sınava Kalan', days > 0 ? days + ' gün' : 'Sınav günü', `TYT <input type="date" value="${st.tyt}" onchange="appData.settings.tyt=this.value;saveData()" class="bg-transparent text-[11px] font-bold"> · AYT ${days > 0 ? (days + 1) + ' gün' : '-'}`, 'text-rose-600 dark:text-rose-400')}
                 ${stat('Konu Takibi', '%' + pct, `${left} konu kaldı · haftada ~${days > 0 ? Math.ceil(left / weeks) : left} konu`, 'text-indigo-600 dark:text-indigo-400')}
                 ${stat('Bu Hafta', (wTotal / 60).toFixed(1) + ' sa', 'son 7 gün toplam', 'text-teal-600 dark:text-teal-400')}
                 ${stat('Soru (7 gün)', qWeek, 'bugün ' + qNow, 'text-fuchsia-700 dark:text-fuchsia-300')}
                 ${stat('Seri', streak() + ' gün', 'üst üste çalışılan gün', 'text-amber-600 dark:text-amber-400')}
             </div>
+            ${weekCard}
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                ${goalCard}${qCard}
+                ${goalCard}${qCard}${weakCard}
                 <div class="${CARD}"><h3 class="font-bold text-lg mb-4">Son 7 Gün Çalışma</h3>
                     <div class="flex items-end justify-between gap-2 h-36">${week.map(d => { const m = dayLog(d).total; return `<div class="flex-1 flex flex-col items-center justify-end h-full"><span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${m || ''}</span><div class="w-full rounded-t-lg ${d === today() ? 'bg-indigo-600' : 'bg-indigo-300 dark:bg-indigo-800'}" style="height:${Math.max(m ? 4 : 0, m / mx * 100)}%"></div><span class="text-[11px] mt-1 text-slate-600 dark:text-slate-400 font-semibold">${DAYS_TR[(new Date(d + 'T12:00:00').getDay() + 6) % 7].slice(0, 3)}</span></div>`; }).join('')}</div>
                 </div>
@@ -1181,7 +1167,8 @@
         // ===== Veriye bağlı plan ve koç =====
         function autoFillAIPlan() {
             if (Object.values(appData.weekly).some(a => a.length) && !confirm('Mevcut haftalık program silinip yeniden oluşturulacak. Devam edilsin mi?')) return;
-            const rank = x => (x.t.flag === 'zor' ? -2 : x.t.flag === 'tekrar' ? -1 : 0) + lessonPct(appData.curriculum.find(c => c.lesson === x.lesson));
+            const weakSet = new Set(weakTopics().map(o => o.lesson + '|' + o.topic));
+            const rank = x => (weakSet.has(x.lesson + '|' + x.t.name) ? -2 : 0) +  (x.t.flag === 'zor' ? -2 : x.t.flag === 'tekrar' ? -1 : 0) + lessonPct(appData.curriculum.find(c => c.lesson === x.lesson));
             const by = {}; allTopics().filter(x => !x.t.completed).sort((a, b) => rank(a) - rank(b)).forEach(x => (by[x.lesson] = by[x.lesson] || []).push(x));
             const keys = Object.keys(by).sort((a, b) => lessonPct(appData.curriculum.find(c => c.lesson === a)) - lessonPct(appData.curriculum.find(c => c.lesson === b)));
             const pick = () => { for (let i = 0; i < keys.length; i++) { const k = keys.shift(); keys.push(k); if (by[k].length) return by[k].shift(); } return null; };
@@ -1189,7 +1176,7 @@
             const rv = appData.reviews.filter(r => !r.done).sort((a, b) => a.due.localeCompare(b.due)); let n = 0;
             DAYS_TR.forEach((d, i) => {
                 const tasks = [];
-                if (i < 5) { for (let j = 0; j < 2; j++) { const x = pick(); if (x) tasks.push(`${x.lesson}: ${x.t.name} (video + 30 soru)`); } const r = rv.shift(); tasks.push(r ? `Tekrar: ${r.lesson} - ${r.topic}` : 'Yanlış defterinden 10 soru tekrar çöz'); }
+                if (i < 5) { for (let j = 0; j < 2; j++) { const x = pick(); if (x) tasks.push(`${x.lesson}: ${x.t.name} (video + 30 soru)`); } const r = rv.shift(); const wk = weakTopics(); tasks.push(r ? `Tekrar: ${r.lesson} - ${r.topic}` : wk.length ? `Zayıf konu tekrarı: ${wk[i % wk.length].lesson} - ${wk[i % wk.length].topic} (30 soru)` : 'Yanlış defterinden 10 soru tekrar çöz'); }
                 else if (i === 5) tasks.push(appData.denemeler.filter(e => e.tyt).length <= appData.denemeler.filter(e => e.ayt).length ? 'TYT Deneme + yanlış analizi' : 'AYT Deneme + yanlış analizi');
                 else { const x = pick(); if (x) tasks.push(`${x.lesson}: ${x.t.name} (video + 30 soru)`); tasks.push('Haftalık genel tekrar + yanlış defteri'); }
                 appData.weekly[d] = tasks.map((t, k) => mk(t, n++ + k));
@@ -1358,16 +1345,10 @@
         // ===== Düzeltme: süre / soru geri alma, geçmiş güne ekleme =====
         function dayRec(d) { return appData.studyLogs.days[d] || (appData.studyLogs.days[d] = { total: 0, lessons: {} }); }
         function delStudy(d, k) { const L = appData.studyLogs.days[d]; if (!L || !L.lessons[k]) return; L.total = Math.max(0, L.total - L.lessons[k]); delete L.lessons[k]; saveData(); }
-        function delQ(d, k) { const L = appData.studyLogs.days[d]; if (!L || !L.ql || !L.ql[k]) return; L.q = Math.max(0, (L.q || 0) - L.ql[k]); delete L.ql[k]; saveData(); }
+        function delQ(d, k) { const L = appData.studyLogs.days[d]; if (!L || !L.ql || !L.ql[k]) return; L.q = Math.max(0, (L.q || 0) - L.ql[k]); delete L.ql[k]; appData.qlog = (appData.qlog || []).filter(x => !(x.d === d && x.lesson === k)); saveData(); }
         function addStudy(d) {
             const n = parseInt(document.getElementById('cs-n').value, 10), les = document.getElementById('cs-lesson').value; if (!n || n < 1) { alert('Dakika gir.'); return; }
             const L = dayRec(d); L.total += n; L.lessons[les] = (L.lessons[les] || 0) + n; saveData();
-        }
-        function addQuestions(d, pre) {
-            pre = pre || 'q'; d = d || today();
-            const n = parseInt(document.getElementById(pre + '-n').value, 10), les = document.getElementById(pre + '-lesson').value;
-            if (!n || n < 1) { alert('Soru adedi gir.'); return; }
-            const L = dayRec(d); L.q = (L.q || 0) + n; L.ql = L.ql || {}; L.ql[les] = (L.ql[les] || 0) + n; saveData();
         }
         function calChips(d) {
             const L = dayLog(d), mk = (o, fn, u) => Object.keys(o || {}).map(x => `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-800 dark:text-slate-200">${esc(x)} ${o[x]}${u}<button onclick="${fn}('${d}','${x}')" title="Sil" class="text-slate-500 hover:text-rose-600">✕</button></span>`).join('');
@@ -1461,9 +1442,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                 if (!force) {
                     const r = await syncRpc('get_data', { p_code: c.code });
                     if (r.length && c.at && new Date(r[0].updated_at).getTime() !== new Date(c.at).getTime()) {
-                        syncBusy = false;
-                        if (confirm('Başka bir cihazda daha yeni değişiklik var.\n\nTamam: buluttaki kaydı al (bu cihazdaki son değişiklikler kaybolur)\nİptal: bu cihazdakini buluta yaz (diğer cihazdaki değişiklikler kaybolur)')) { syncApply(r[0].data); c.at = r[0].updated_at; c.dirty = false; syncSave(c); setSyncMsg('Buluttan alındı.'); return; }
-                        return syncPush(true);
+                        syncBusy = false; syncApply(mergeData(appData, r[0].data)); c.at = r[0].updated_at; syncSave(c); toast('İki cihazdaki değişiklikler birleştirildi.'); return syncPush(true);
                     }
                 }
                 c.at = await syncRpc('put_data', { p_code: c.code, p_data: syncPayload() }); c.dirty = false; syncSave(c);
@@ -1522,14 +1501,14 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             await gLoadLib(); const cid = gClientId(); if (!cid) throw new Error('Google Client ID tanımlı değil');
             return new Promise((res, rej) => {
                 google.accounts.oauth2.initTokenClient({ client_id: cid, scope: G_SCOPE,
-                    callback: r => { if (r.error) return rej(new Error(r.error)); gTok = r.access_token; gExp = Date.now() + (r.expires_in || 3600) * 1000; res(gTok); },
+                    callback: r => { if (r.error) return rej(new Error(r.error)); if (r.scope && !r.scope.includes('drive.appdata')) return rej(new Error('DRIVE_SCOPE_MISSING')); gTok = r.access_token; gExp = Date.now() + (r.expires_in || 3600) * 1000; res(gTok); },
                     error_callback: e => rej(new Error(e.type === 'popup_failed_to_open' || e.type === 'popup_closed' ? 'Oturum yenilenemedi, "Yeniden bağlan"a bas' : (e.type || 'hata'))) }).requestAccessToken({ prompt });
             });
         }
         async function gFetch(url, opt = {}, retry = true) {
             const t = await gToken(''); const r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + t } });
             if (r.status === 401 && retry) { gTok = null; return gFetch(url, opt, false); }
-            if (!r.ok) { const j = await r.json().catch(() => null); throw new Error((j && j.error && j.error.message) || 'HTTP ' + r.status); }
+            if (!r.ok) { const j = await r.json().catch(() => null), m = (j && j.error && j.error.message) || 'HTTP ' + r.status; if (/insufficient.*scope/i.test(m)) { gTok = null; throw new Error('DRIVE_SCOPE_MISSING'); } throw new Error(m); }
             return r;
         }
         const D = 'https://www.googleapis.com/drive/v3/files', U = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -1556,9 +1535,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             try {
                 let f = await gFind('yks_kocum.json');
                 if (f && !force && c.at && !sameT(f.modifiedTime, c.at)) {
-                    gBusy = false;
-                    if (confirm('Başka bir cihazda daha yeni değişiklik var.\n\nTamam: Drive\'daki kaydı al (bu cihazdaki son değişiklikler kaybolur)\nİptal: bu cihazdakini Drive\'a yaz (diğer cihazdaki değişiklikler kaybolur)')) { syncApply(JSON.parse(await gRead(f.id))); c.at = f.modifiedTime; c.dirty = false; gsave(c); setGMsg('Drive\'dan alındı.'); gFetchImages(); return; }
-                    return gPush(true);
+                    gBusy = false; syncApply(mergeData(appData, JSON.parse(await gRead(f.id)))); c.at = f.modifiedTime; gsave(c); toast('İki cihazdaki değişiklikler birleştirildi.'); return gPush(true);
                 }
                 for (const w of (appData.wrongs || [])) if (w.img && !w.imgSynced) { const old = await gFind('img_' + w.id); if (!old) await gWrite('img_' + w.id, null, w.img); w.imgSynced = true; syncApplying = true; try { localStorage.setItem('yks_kocum_v5_data', JSON.stringify(appData)); } finally { syncApplying = false; } }
                 const r = await gWrite('yks_kocum.json', f && f.id, JSON.stringify(syncPayload()));
@@ -1573,17 +1550,16 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                 const f = await gFind('yks_kocum.json'); if (!f) return gPush(true);
                 if (!c.at || !sameT(f.modifiedTime, c.at)) { syncApply(JSON.parse(await gRead(f.id))); c.at = f.modifiedTime; gsave(c); }
                 setGMsg('Eşitlendi ' + hhmm()); gFetchImages();
-            } catch (e) { setGMsg('Eşitlenemedi: ' + e.message); }
+            } catch (e) { setGMsg(e.message === 'DRIVE_SCOPE_MISSING' ? 'Drive izni eksik. "Yeniden bağlan"a basıp Drive kutusunu işaretle.' : 'Eşitlenemedi: ' + e.message); }
         }
         async function gConnect() {
             try {
-                await gToken('select_account');
-                const email = (await (await gFetch('https://www.googleapis.com/oauth2/v3/userinfo')).json()).email || '';
+                gTok = null; await gToken('select_account consent');
+                let email = ''; try { email = (await (await gFetch('https://www.googleapis.com/oauth2/v3/userinfo')).json()).email || ''; } catch (e) { if (e.message === 'DRIVE_SCOPE_MISSING') throw e; }
                 gsave({ on: true, email, at: null, dirty: false });
                 const f = await gFind('yks_kocum.json');
-                if (f && confirm(`${email} hesabının Drive'ında kayıt bulundu.\n\nTamam: Drive'daki kaydı al (bu cihazdaki kayıtlar silinir)\nİptal: bu cihazdakini Drive'a yaz (Drive'daki kayıt silinir)`)) { syncApply(JSON.parse(await gRead(f.id))); const c = gcfg(); c.at = f.modifiedTime; gsave(c); gFetchImages(); setGMsg('Eşitlendi ' + hhmm()); }
-                else await gPush(true);
-            } catch (e) { localStorage.removeItem('yks_g'); alert('Google bağlantısı kurulamadı: ' + e.message); }
+                if (f) { syncApply(mergeData(appData, JSON.parse(await gRead(f.id)))); const c = gcfg(); c.at = f.modifiedTime; gsave(c); gFetchImages(); await gPush(true); } else await gPush(true);
+            } catch (e) { localStorage.removeItem('yks_g'); alert(e.message === 'DRIVE_SCOPE_MISSING' ? 'Drive izni verilmedi. Google izin ekranında "Drive\'daki uygulama verilerini görme, oluşturma ve silme" kutusunu işaretleyip tekrar dene.\n\nYine olmazsa yönetici Google Cloud > Data Access bölümüne drive.appdata iznini eklemeli.' : 'Google bağlantısı kurulamadı: ' + e.message); }
             renderSyncCard(true);
         }
         async function gReconnect() { try { await gToken('select_account'); await gPull(); } catch (e) { setGMsg('Bağlanılamadı: ' + e.message); } }
@@ -1594,7 +1570,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             const b = document.getElementById('g-header-btn'); if (!b) return; const g = gcfg();
             b.style.display = (!gClientId() && !IS_ADMIN) ? 'none' : '';
             const G = '<svg viewBox="0 0 48 48" class="w-4 h-4"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
-            b.innerHTML = g && g.on ? `${G}<span class="hidden sm:inline max-w-[140px] truncate">${esc(g.email)}</span><span class="text-emerald-700 dark:text-emerald-300">●</span>` : `${G}<span>Google ile devam et</span>`;
+            b.innerHTML = g && g.on ? `${G}<span class="hidden sm:inline max-w-[140px] truncate">${esc(g.email || 'Bağlı')}</span><span class="text-emerald-700 dark:text-emerald-300">●</span>` : `${G}<span>Google ile devam et</span>`;
             b.title = g && g.on ? 'Eşitleme açık. Ayrıntı için tıkla.' : 'Giriş yap, kayıtların Drive\'ında yedeklensin';
         }
         function gHeaderClick() {
@@ -1612,7 +1588,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                     <div class="flex gap-2"><input id="g-cid" placeholder="Google Client ID (xxxx.apps.googleusercontent.com)" class="${INP}"><button onclick="gSaveCid()" class="${BTN} shrink-0">Kaydet</button></div>`
                 : !secure ? `<div class="p-3 rounded-2xl bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-xs font-semibold">Google girişi, dosya doğrudan açıldığında çalışmaz. Uygulamayı bir web adresinden (https://...) aç.</div>`
                 : g && g.on ? `<div id="g-status" class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 font-semibold text-emerald-900 dark:text-emerald-200">${esc(gMsg || 'Bağlı')}</div>
-                    <div class="text-xs font-medium text-slate-700 dark:text-slate-300">Hesap: <b>${esc(g.email)}</b></div>
+                    <div class="text-xs font-medium text-slate-700 dark:text-slate-300">Hesap: <b>${esc(g.email || '-')}</b></div>
                     <div class="flex flex-wrap gap-2"><button onclick="gPush(true)" class="${BTN}">Şimdi eşitle</button><button onclick="gReconnect()" class="${btn2}">Yeniden bağlan</button><button onclick="gDisconnect()" class="${btn2}">Bağlantıyı kes</button></div>
                     <p class="text-[11px] text-slate-600 dark:text-slate-400">Kayıtların yalnızca senin Google Drive'ında, uygulamaya özel gizli bir klasörde durur (soru fotoğrafları dahil). Bir süre sonra oturum yenilenemezse "Yeniden bağlan"a bas.</p>`
                 : `<p class="text-slate-700 dark:text-slate-300 font-medium">Google hesabınla giriş yap. Kayıtların kendi Drive'ında saklanır ve cihazların arasında otomatik eşitlenir. Kurulum gerekmez.</p><button onclick="gConnect()" class="${BTN} w-full">Google ile giriş yap</button>`;
@@ -1641,10 +1617,118 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                 </div></details>`;
         }
 
+
+
+        function beep() {
+            try {
+                const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const ctx = new A();
+                [0, 0.35, 0.7].forEach(t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+                    g.gain.setValueAtTime(0.0001, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.25); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3); });
+                if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            } catch (e) {}
+        }
+
+        // ===== Sayaç (saat tabanlı, yenilemeye dayanıklı) =====
+        const timerElapsed = () => timerBase + (timerRunning && timerStartAt ? (Date.now() - timerStartAt) / 1000 : 0);
+        function saveTimerState() { try { localStorage.setItem('yks_timer', JSON.stringify({ mode: currentTimerMode, base: timerBase, startAt: timerStartAt, lesson: document.getElementById('timer-lesson-select').value })); } catch (e) {} }
+        function timerTick() {
+            const e = Math.floor(timerElapsed());
+            if (currentTimerMode === 'stopwatch') timerSeconds = e;
+            else {
+                timerSeconds = Math.max(0, (currentTimerMode === 'pomodoro' ? 1500 : 3000) - e);
+                if (timerSeconds === 0 && timerRunning) { pauseTimer(); updateTimerDisplay(); beep(); alert('Süre doldu!'); return; }
+            }
+            updateTimerDisplay();
+        }
+        function runLoop() {
+            timerRunning = true; clearInterval(timerInterval);
+            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Çalışılıyor</span>'; lucide.createIcons();
+            timerInterval = setInterval(timerTick, 1000);
+        }
+        function startTimer() { if (timerRunning) return; timerStartAt = Date.now(); runLoop(); saveTimerState(); timerTick(); }
+        function pauseTimer() {
+            if (timerRunning) { timerBase = timerElapsed(); timerStartAt = null; }
+            timerRunning = false; clearInterval(timerInterval);
+            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Başlat</span>'; lucide.createIcons(); saveTimerState();
+        }
+        function resetTimer() { pauseTimer(); setTimerMode(currentTimerMode); }
+        function restoreTimer() {
+            try {
+                const t = JSON.parse(localStorage.getItem('yks_timer') || 'null'); if (!t || (!t.base && !t.startAt)) return;
+                setTimerMode(t.mode || 'stopwatch'); timerBase = t.base || 0; timerStartAt = t.startAt || null;
+                if (t.lesson) document.getElementById('timer-lesson-select').value = t.lesson;
+                if (timerStartAt) runLoop(); timerTick(); saveTimerState();
+            } catch (e) {}
+        }
+        function saveTimerLog() {
+            const m = Math.round(timerElapsed() / 60);
+            if (m <= 0) { alert('Kaydedilecek süre yok (en az 30 saniye çalışmalısın).'); return; }
+            const lesson = document.getElementById('timer-lesson-select').value, L = dayRec(today());
+            L.total += m; L.lessons[lesson] = (L.lessons[lesson] || 0) + m;
+            resetTimer(); saveData(); alert(`${m} dakika "${lesson}" dersine kaydedildi!`);
+        }
+        document.addEventListener && document.addEventListener('visibilitychange', () => { if (!document.hidden && timerRunning) timerTick(); });
+
+        // ===== Hafta yardımcıları, soru kaydı, zayıf konular =====
+        function mondayOf(d) { return addDays(d, -((new Date(d + 'T12:00:00').getDay() + 6) % 7)); }
+        function qTopics() {
+            const les = document.getElementById('q-lesson').value, c = appData.curriculum.find(x => x.lesson === les);
+            document.getElementById('q-topic').innerHTML = '<option value="">Konu seç (isteğe bağlı)</option>' + (c ? c.topics.map(t => `<option>${esc(t.name)}</option>`).join('') : '');
+        }
+        function addQuestions(d, pre) {
+            pre = pre || 'q'; d = d || today(); const g = id => document.getElementById(id);
+            let c, w = 0, les, topic = '';
+            if (pre === 'q') { c = parseInt(g('q-c').value, 10) || 0; w = parseInt(g('q-w').value, 10) || 0; les = g('q-lesson').value; topic = g('q-topic').value; }
+            else { c = parseInt(g(pre + '-n').value, 10) || 0; les = g(pre + '-lesson').value; }
+            const n = c + w; if (n < 1) { alert('Doğru ve/veya yanlış adedini gir.'); return; }
+            const L = dayRec(d); L.q = (L.q || 0) + n; L.ql = L.ql || {}; L.ql[les] = (L.ql[les] || 0) + n;
+            if (pre === 'q') (appData.qlog = appData.qlog || []).push({ id: 'ql_' + Date.now(), d, lesson: les, topic, c, w });
+            saveData();
+        }
+        function weakTopics(minQ = 10, thr = 0.7) {
+            const m = {}; (appData.qlog || []).forEach(x => { if (!x.topic) return; const k = x.lesson + '|' + x.topic; const o = m[k] || (m[k] = { lesson: x.lesson, topic: x.topic, c: 0, w: 0 }); o.c += x.c; o.w += x.w; });
+            return Object.values(m).map(o => ({ ...o, n: o.c + o.w, acc: o.c / (o.c + o.w) })).filter(o => o.n >= minQ && o.acc < thr).sort((a, b) => a.acc - b.acc);
+        }
+        function addWeakTask(i) {
+            const o = weakTopics()[i]; if (!o) return; const title = `Zayıf konu tekrarı: ${o.lesson} - ${o.topic} (30 soru)`;
+            if (!appData.todayTasks.some(t => t.title === title)) { appData.todayTasks.push({ id: 'tw_' + Date.now(), title, completed: false }); saveData(); toast('Bugünkü plana eklendi.'); }
+        }
+
+        // ===== Akıllı birleştirme (çakışma olunca iki kaydı birleştirir) =====
+        function mergeData(a, b) {
+            const m = JSON.parse(JSON.stringify(a)), r = JSON.parse(JSON.stringify(b || {}));
+            const uni = (x, y, key, f) => { const mp = new Map((x || []).map(i => [key(i), i])); (y || []).forEach(i => { const k = key(i); if (!mp.has(k)) mp.set(k, i); else if (f) f(mp.get(k), i); }); return [...mp.values()]; };
+            const S = m.settings = m.settings || {}, RS = r.settings || {};
+            S.hiddenLessons = [...new Set([...(S.hiddenLessons || []), ...(RS.hiddenLessons || [])])];
+            S.hiddenTopics = S.hiddenTopics || {}; Object.keys(RS.hiddenTopics || {}).forEach(k => S.hiddenTopics[k] = [...new Set([...(S.hiddenTopics[k] || []), ...RS.hiddenTopics[k]])]);
+            S.goals = uni(S.goals, RS.goals, g => g.id);
+            m.camps = uni(m.camps, r.camps, c => c.id, (x, y) => { x.videos = uni(x.videos, y.videos, v => v.id, (p, q) => { p.completed = p.completed || q.completed; }); });
+            m.todayTasks = uni(m.todayTasks, r.todayTasks, t => t.id, (x, y) => { x.completed = x.completed || y.completed; });
+            Object.keys(m.weekly || {}).forEach(d => { m.weekly[d] = uni(m.weekly[d], (r.weekly || {})[d], t => t.id, (x, y) => { x.completed = x.completed || y.completed; }); });
+            m.curriculum = uni(m.curriculum.filter(c => !S.hiddenLessons.includes(c.lesson)), (r.curriculum || []).filter(c => !S.hiddenLessons.includes(c.lesson)), c => c.lesson, (x, y) => {
+                x.topics = uni(x.topics, y.topics, t => t.name, (p, q) => { p.completed = p.completed || q.completed; p.flag = p.flag || q.flag; p.note = p.note || q.note; });
+            });
+            m.curriculum.forEach(c => { c.topics = c.topics.filter(t => !((S.hiddenTopics[c.lesson] || []).includes(t.name))); });
+            m.reviews = uni(m.reviews, r.reviews, x => x.id, (x, y) => { x.done = x.done || y.done; });
+            m.denemeler = uni(m.denemeler, r.denemeler, x => x.id).sort((p, q) => p.date.localeCompare(q.date));
+            m.wrongs = uni(m.wrongs, r.wrongs, x => x.id, (x, y) => { x.solved = Math.max(x.solved || 0, y.solved || 0); if (!x.img && y.img) x.img = y.img; });
+            m.qlog = uni(m.qlog, r.qlog, x => x.id);
+            m.activity = uni(m.activity, r.activity, x => x.d + '|' + x.type + '|' + x.text + '|' + x.t);
+            m.weekHistory = { ...(r.weekHistory || {}), ...(m.weekHistory || {}) };
+            const days = m.studyLogs.days, rd = (r.studyLogs || {}).days || {};
+            Object.keys(rd).forEach(d => {
+                const x = days[d], y = rd[d]; if (!x) { days[d] = y; return; }
+                const mx = (p, q) => { const o = { ...(p || {}) }; Object.keys(q || {}).forEach(k => o[k] = Math.max(o[k] || 0, q[k])); return o; };
+                x.lessons = mx(x.lessons, y.lessons); x.ql = mx(x.ql, y.ql); x.total = Math.max(x.total || 0, y.total || 0); x.q = Math.max(x.q || 0, y.q || 0);
+            });
+            return m;
+        }
+
         window.onload = function() {
             loadData();
             updateAllViews();
-            renderSyncCard(); renderGHeader(); syncPull(); gPull();
+            renderSyncCard(); renderGHeader(); restoreTimer(); syncPull(); gPull();
+            if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
             if (document.addEventListener) {
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncPull(); gPull(); } });
                 window.addEventListener && window.addEventListener('online', () => { syncPull(); gPull(); });
