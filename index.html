@@ -28,6 +28,7 @@
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
+        html, body { overscroll-behavior-y: contain; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         input[type="checkbox"] { accent-color: #4f46e5; }
         input::placeholder, textarea::placeholder { color: #64748b; opacity: 1; }
@@ -39,7 +40,7 @@
 
     <!-- Üst Başlık Barı -->
     <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-sm">
-        <div class="flex items-center space-x-3">
+        <div class="flex items-center space-x-3 cursor-pointer select-none" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()" role="button" tabindex="0" title="Ana ekrana dön ve yenile">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/20">
                 <i data-lucide="graduation-cap" class="w-6 h-6"></i>
             </div>
@@ -1217,7 +1218,7 @@
             if (document.getElementById('modal-yt-key').value.trim()) localStorage.setItem('yks_yt_key', key);
             plStatus('Çekiliyor...');
             try {
-                let title = '', vids = [];
+                let title = '', vids = [], durFail = false;
                 if (key) {
                     const meta = await (await fetch(`${api}playlists?part=snippet&id=${id}&key=${encodeURIComponent(key)}`)).json();
                     if (meta.error) throw new Error(meta.error.message);
@@ -1229,22 +1230,32 @@
                         (r.items || []).forEach(i => { const t = i.snippet.title; if (t !== 'Private video' && t !== 'Deleted video') vids.push({ title: t, vid: i.snippet.resourceId.videoId }); });
                         tok = r.nextPageToken || ''; pages++;
                     } while (tok && pages < 10);
+                    try {
+                        const sec = {};
+                        for (let i = 0; i < vids.length; i += 50) {
+                            const r = await (await fetch(`${api}videos?part=contentDetails&id=${vids.slice(i, i + 50).map(v => v.vid).join(',')}&key=${encodeURIComponent(key)}`)).json();
+                            if (r.error) throw new Error(r.error.message);
+                            (r.items || []).forEach(it => { const m = (it.contentDetails.duration || '').match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/); if (m) sec[it.id] = (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0); });
+                        }
+                        vids.forEach(v => { v.dur = sec[v.vid] || 0; v.short = (v.dur > 0 && v.dur <= 180) || /#shorts?\b/i.test(v.title); });
+                    } catch (e) { durFail = true; }
                 } else {
                     const j = await (await fetch('https://www.youtube.com/oembed?url=' + encodeURIComponent(url) + '&format=json')).json();
                     title = j.title || '';
                 }
                 if (title) document.getElementById('modal-camp-title').value = title;
                 document.getElementById('modal-camp-type').value = /ayt/i.test(title) ? 'AYT' : 'TYT';
-                if (vids.length) document.getElementById('modal-camp-videos').value = vids.map(v => v.title).join('\n');
-                plFetched = { id, url, vids, sel: vids.map(() => true) }; renderPlPreview();
-                plStatus(vids.length ? `${vids.length} video geldi. Kontrol edip Kaydet'e bas.` : 'Başlık geldi. Video listesi için API anahtarı gerekir, yoksa videoları elle yapıştır.');
+                if (vids.length) document.getElementById('modal-camp-videos').value = vids.filter(v => !v.short).map(v => v.title).join('\n');
+                plFetched = { id, url, vids, sel: vids.map(v => !v.short) }; renderPlPreview(); const ns = vids.filter(v => v.short).length;
+                plStatus(vids.length ? `${vids.length - ns} video seçildi${ns ? `, ${ns} olası Shorts atlandı (listeden geri ekleyebilirsin)` : ''}${durFail ? ' (süreler alınamadığı için Shorts ayıklanamadı)' : ''}. Kontrol edip Kaydet'e bas.` : 'Başlık geldi. Video listesi için API anahtarı gerekir, yoksa videoları elle yapıştır.');
             } catch (e) { plFetched = { id, url, vids: [] }; plStatus('Çekilemedi: ' + e.message + '. Anahtarı kontrol et ya da bilgileri elle gir.'); }
         }
+        function fmtDur(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
         function renderPlPreview() {
             const el = document.getElementById('modal-pl-preview'), f = plFetched;
             if (!f || !f.vids.length) { el.innerHTML = ''; el.classList.add('hidden'); return; }
             el.classList.remove('hidden');
-            el.innerHTML = `<div class="flex justify-between items-center text-[11px] font-bold text-slate-700 dark:text-slate-300 sticky top-0 bg-indigo-50 dark:bg-slate-900 py-1"><span>${f.sel.filter(Boolean).length} / ${f.vids.length} video seçili</span><span><button onclick="plAll(true)" class="underline mr-2">Hepsi</button><button onclick="plAll(false)" class="underline">Hiçbiri</button></span></div>` + f.vids.map((v, i) => `<label class="flex items-start gap-2 text-[11px] font-medium text-slate-900 dark:text-slate-100 cursor-pointer"><input type="checkbox" ${f.sel[i] ? 'checked' : ''} onchange="plToggle(${i},this.checked)" class="mt-0.5 shrink-0"><span class="break-words">${esc(v.title)}</span></label>`).join('');
+            el.innerHTML = `<div class="flex justify-between items-center text-[11px] font-bold text-slate-700 dark:text-slate-300 sticky top-0 bg-indigo-50 dark:bg-slate-900 py-1"><span>${f.sel.filter(Boolean).length} / ${f.vids.length} video seçili</span><span><button onclick="plAll(true)" class="underline mr-2">Hepsi</button><button onclick="plAll(false)" class="underline">Hiçbiri</button></span></div>` + f.vids.map((v, i) => `<label class="flex items-start gap-2 text-[11px] font-medium text-slate-900 dark:text-slate-100 cursor-pointer"><input type="checkbox" ${f.sel[i] ? 'checked' : ''} onchange="plToggle(${i},this.checked)" class="mt-0.5 shrink-0"><span class="break-words">${esc(v.title)}${v.dur ? ` <span class="text-slate-600 dark:text-slate-400 font-semibold">(${fmtDur(v.dur)})</span>` : ''}${v.short ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 font-bold">Shorts olabilir</span>' : ''}</span></label>`).join('');
         }
         function plSync() { document.getElementById('modal-camp-videos').value = plFetched.vids.filter((v, i) => plFetched.sel[i]).map(v => v.title).join('\n'); renderPlPreview(); }
         function plToggle(i, on) { plFetched.sel[i] = on; plSync(); }
@@ -1730,10 +1741,43 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             return m;
         }
 
+
+        // ===== Ana ekrana dön / yenile =====
+        function goHome() {
+            try { closeCampPreview(); } catch (e) {}
+            const c = gcfg(), go = () => location.reload();
+            if (c && c.on && c.dirty) { clearTimeout(gTimer); Promise.race([gPush(), new Promise(r => setTimeout(r, 2500))]).then(go, go); } else go();
+        }
+        // Telefonda yukarıdan aşağı çekince yenile
+        function initPullToRefresh() {
+            if (!('ontouchstart' in window)) return;
+            let y0 = 0, pulled = 0, on = false, busy = false;
+            const el = document.createElement('div'); el.id = 'ptr';
+            el.className = 'fixed left-1/2 z-[80] px-4 py-2 rounded-full bg-indigo-600 text-white text-xs font-bold shadow-lg pointer-events-none';
+            el.style.cssText = 'top:calc(env(safe-area-inset-top,0px) + 8px);opacity:0;transform:translate(-50%,-60px)'; document.body.appendChild(el);
+            const reset = () => { on = false; pulled = 0; el.style.transition = 'transform .2s,opacity .2s'; el.style.opacity = 0; el.style.transform = 'translate(-50%,-60px)'; };
+            const blocked = t => {
+                if (t.closest && t.closest('#cp-overlay,#add-camp-modal,input,textarea,select')) return true;
+                for (let n = t; n && n !== document.body; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollTop > 0) return true;
+                return false;
+            };
+            document.addEventListener('touchstart', e => { if (busy || e.touches.length !== 1 || window.scrollY > 0 || blocked(e.target)) { on = false; return; } y0 = e.touches[0].clientY; pulled = 0; on = true; el.style.transition = 'none'; }, { passive: true });
+            document.addEventListener('touchmove', e => {
+                if (!on) return; const dy = e.touches[0].clientY - y0;
+                if (dy <= 0 || window.scrollY > 0) { reset(); return; }
+                pulled = Math.min(dy * 0.5, 90); el.style.opacity = Math.min(1, pulled / 40); el.style.transform = `translate(-50%,${pulled - 60}px)`;
+                el.innerText = pulled >= 50 ? 'Bırak, yenilensin' : 'Yenilemek için çek';
+            }, { passive: true });
+            document.addEventListener('touchend', () => {
+                if (!on) return; on = false;
+                if (pulled >= 50) { busy = true; el.style.transition = 'transform .2s'; el.style.transform = 'translate(-50%,0px)'; el.innerText = 'Yenileniyor...'; goHome(); } else reset();
+            }, { passive: true });
+        }
+
         window.onload = function() {
             loadData();
             updateAllViews();
-            renderSyncCard(); renderGHeader(); restoreTimer(); syncPull(); gPull();
+            renderSyncCard(); renderGHeader(); restoreTimer(); initPullToRefresh(); syncPull(); gPull();
             if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
             if (document.addEventListener) {
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncPull(); gPull(); } else { const c = gcfg(); if (c && c.on && c.dirty) { clearTimeout(gTimer); gPush(); } } });
