@@ -1382,7 +1382,7 @@
             const rows = camp.videos.map((v, i) => ({ v, i })).filter(({ v }) => (!q || n(v.title).includes(q)) && (cp.f === 'all' || (cp.f === 'done') === !!v.completed));
             const sc = list.scrollTop;
             list.innerHTML = rows.map(({ v, i }) => `<div class="flex gap-3 p-3 rounded-2xl border ${v.completed ? 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50'}">
-                ${v.vid ? `<img loading="lazy" src="https://i.ytimg.com/vi/${v.vid}/mqdefault.jpg" onerror="this.style.display='none'" class="w-24 sm:w-32 h-fit rounded-lg shrink-0 self-start">` : ''}
+                ${v.vid ? `<img loading="lazy" src="https://i.ytimg.com/vi/${v.vid}/mqdefault.jpg" onerror="this.style.display='none'" width="320" height="180" class="w-28 sm:w-36 aspect-video object-cover bg-slate-200 dark:bg-slate-800 rounded-lg shrink-0 self-start">` : ''}
                 <div class="min-w-0 flex-1 space-y-2">
                     <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" ${v.completed ? 'checked' : ''} onchange="toggleCampVideo('${camp.id}','${v.id}')" class="w-4 h-4 mt-0.5 shrink-0"><span class="text-sm break-words ${v.completed ? 'line-through text-slate-500' : 'font-semibold text-slate-900 dark:text-slate-100'}"><span class="text-slate-600 dark:text-slate-400 font-bold">${i + 1}.</span> ${esc(v.title)}</span></label>
                     <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
