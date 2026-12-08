@@ -1,5 +1,5 @@
 // YKS Koçum servis çalışanı: uygulamayı çevrimdışı açar, güncellemeyi önce ağdan dener.
-const V = 'yks-v2', SHELL = ['./', 'index.html', 'manifest.json', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
+const V = 'yks-v3', SHELL = ['./', 'index.html', 'manifest.json', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 const LIB = /(^|\.)(cdn\.tailwindcss\.com|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)$/;
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(SHELL).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

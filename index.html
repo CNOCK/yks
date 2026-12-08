@@ -42,26 +42,17 @@
 
     <!-- Üst Başlık Barı -->
     <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-sm">
-        <div class="flex items-center space-x-3 cursor-pointer select-none" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()" role="button" tabindex="0" title="Ana ekrana dön ve yenile">
+        <div class="flex items-center space-x-3 cursor-pointer select-none min-w-0" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()" role="button" tabindex="0" title="Ana ekrana dön ve yenile">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/20">
                 <svg viewBox="0 0 64 64" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 16L32 35V51M32 35L48 17M38 17H48V27"/></svg>
             </div>
             <div>
-                <h1 class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">YKS Koçum</h1>
-                <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Hedefe Adım Adım</p>
+                <h1 class="font-extrabold text-lg tracking-tight whitespace-nowrap bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">YKS Koçum</h1>
+                <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 font-medium">Hedefe Adım Adım</p>
             </div>
         </div>
 
-        <div class="flex items-center space-x-2">
-            <button onclick="exportData()" class="px-3.5 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition flex items-center space-x-1.5 shadow-xs active:scale-95">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                <span class="hidden sm:inline">Yedek Al</span>
-            </button>
-            <label class="px-3.5 py-2 text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 rounded-xl transition cursor-pointer flex items-center space-x-1.5 shadow-xs active:scale-95">
-                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                <span class="hidden sm:inline">Yükle</span>
-                <input type="file" id="importFile" onchange="importData(event)" class="hidden" accept=".json">
-            </label>
+        <div class="flex items-center space-x-2 shrink-0">
             <button id="g-header-btn" onclick="gHeaderClick()" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition active:scale-95"></button>
             <button onclick="toggleDarkMode()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95 shadow-xs">
                 <i data-lucide="moon" class="w-5 h-5 dark:hidden"></i>
@@ -99,12 +90,12 @@
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative z-10">
                     <div>
                         <span class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-semibold tracking-wider uppercase mb-2">YKS Genel İlerleme</span>
-                        <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight" id="main-percentage-title">YKS Konu Videolarının %80.42'i Kaldı</h2>
-                        <p id="hero-sub" class="text-indigo-100 text-sm mt-1">TYT ve AYT kamplarındaki eksik videolara göre hesaplanır. Konu ve sınav özeti aşağıda.</p>
+                        <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight" id="main-percentage-title">Genel ilerleme</h2>
+                        <p id="hero-sub" class="text-indigo-100 text-sm mt-1">Konu ve videolara göre hesaplanır.</p>
                     </div>
                     <div class="flex items-center space-x-4 bg-black/20 backdrop-blur-md px-6 py-4 rounded-2xl border border-white/10 shrink-0">
                         <div class="text-right">
-                            <div class="text-xs text-indigo-100">Kalan Oran</div>
+                            <div class="text-xs text-indigo-100">Tamamlanan</div>
                             <div class="text-2xl md:text-3xl font-black" id="header-percent-val">%80.42</div>
                         </div>
                         <div class="w-14 h-14 rounded-full border-4 border-white/20 border-t-white flex items-center justify-center font-bold text-sm" id="header-circle-pct">
@@ -253,6 +244,7 @@
                 </div>
             </div>
 
+            <div id="weekly-empty" class="hidden p-5 rounded-3xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><p class="text-sm font-semibold text-slate-800 dark:text-slate-200">Programın boş. Eksik konularına göre bir hafta otomatik doldurulabilir, istersen sonra elle düzenlersin.</p><button onclick="autoFillAIPlan()" class="px-4 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-2xl active:scale-95 shrink-0">Haftamı oluştur</button></div>
             <div id="weekly-days-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
         </section>
 
@@ -270,6 +262,7 @@
                     <option value="AYT">Sadece AYT</option>
                 </select>
                 <button onclick="addLesson()" class="px-4 py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold active:scale-95">+ Ders Ekle</button>
+                <input id="topic-search" type="search" oninput="renderCurriculum();lucide.createIcons()" placeholder="Konu ara..." class="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border-none rounded-2xl text-xs font-bold shadow-xs w-full sm:w-44">
                 <select id="topic-filter" onchange="renderCurriculum()" class="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border-none rounded-2xl text-xs font-bold shadow-xs">
                     <option value="all">Tüm Konular</option><option value="bitmeyen">Bitmeyenler</option><option value="zor">Zorlandıklarım</option><option value="tekrar">Tekrar Lazım</option>
                 </select>
@@ -554,6 +547,7 @@
                     def.topics.forEach(t => { if (!(ht[def.lesson] || []).includes(t.name) && !cur.topics.some(x => x.name === t.name)) cur.topics.push(JSON.parse(JSON.stringify(t))); });
                 }
             });
+            (appData.wrongs || []).forEach(w => { if (w.due === undefined) { w.step = Math.min(w.solved || 0, 4); w.due = w.step < 4 ? addDays(today(), 1) : null; } });
             const D = { qlog: [], weekHistory: {}, activity: [], reviews: [], denemeler: [], wrongs: [], settings: { tyt: '2027-06-19', goals: [] } };
             Object.keys(D).forEach(k => { if (!appData[k]) appData[k] = D[k]; });
             const S = appData.settings;
@@ -582,7 +576,7 @@
 
         function saveData() {
             try { localStorage.setItem('yks_kocum_v5_data', JSON.stringify(appData)); }
-            catch (e) { alert('Tarayıcı depolaması doldu, son değişiklik kalıcı kaydedilemedi. "Yedek Al" ile yedekle ve eski fotoğrafları sil.'); }
+            catch (e) { alert('Tarayıcı depolaması doldu, son değişiklik kalıcı kaydedilemedi. üstteki hesap düğmesinden yedek al ve eski fotoğrafları sil.'); }
             if (!syncApplying) syncMarkDirty();
             updateAllViews();
         }
@@ -597,25 +591,16 @@
 
         // Hassas Yüzde (%80.42 formatı)
         function renderHeaderPercentage() {
-            let totalVideos = 0;
-            let completedVideos = 0;
-
-            appData.camps.forEach(c => {
-                c.videos.forEach(v => {
-                    totalVideos++;
-                    if (v.completed) completedVideos++;
-                });
-            });
-
-            let remainingVideos = totalVideos - completedVideos;
-            let percentage = totalVideos > 0 ? (remainingVideos / totalVideos) * 100 : 100;
-            let formattedPct = percentage.toFixed(2);
-
-            document.getElementById('header-percent-val').innerText = `%${formattedPct}`;
-            document.getElementById('header-circle-pct').innerText = `${Math.round(percentage)}%`;
-            document.getElementById('main-percentage-title').innerText = `YKS Konu Videolarının %${formattedPct}'i Kaldı`;
-            const tp = allTopics(), tl = tp.filter(x => !x.t.completed).length;
-            document.getElementById('hero-sub').innerText = `Konu takibinde %${tp.length ? (tl / tp.length * 100).toFixed(1) : 0} kaldı (${tl} / ${tp.length} konu). Videolar bitince eşleşen konu otomatik tiklenir.`;
+            let tv = 0, cv = 0;
+            appData.camps.forEach(c => c.videos.forEach(v => { tv++; if (v.completed) cv++; }));
+            const tp = allTopics(), td = tp.filter(x => x.t.completed).length;
+            const tot = tv + tp.length, done = cv + td, pct = tot > 0 ? done / tot * 100 : 0;
+            document.getElementById('header-percent-val').innerText = `%${pct.toFixed(1)}`;
+            document.getElementById('header-circle-pct').innerText = `${Math.round(pct)}%`;
+            document.getElementById('main-percentage-title').innerText = tot ? `Genel ilerleme %${pct.toFixed(1)}` : 'Hadi başlayalım';
+            document.getElementById('hero-sub').innerText = tot
+                ? `${td} / ${tp.length} konu ve ${cv} / ${tv} video tamamlandı. Konu ve video birlikte hesaplanır.`
+                : 'Konu sekmesinden bitirdiğin konuları tikle ya da Kamplar sekmesine bir playlist ekle.';
         }
 
         // Bugünün Görevleri
@@ -662,8 +647,8 @@
         }
 
         function deleteTodayTask(id) {
-            appData.todayTasks = appData.todayTasks.filter(t => t.id !== id);
-            saveData();
+            const s0 = JSON.stringify(appData); appData.todayTasks = appData.todayTasks.filter(t => t.id !== id);
+            saveData(); toastUndo('Görev silindi.', s0);
         }
 
         // Kamplar & Playlistler
@@ -721,15 +706,15 @@
         }
 
         function deleteCamp(campId) {
-            appData.camps = appData.camps.filter(c => c.id !== campId);
-            saveData();
+            const s0 = JSON.stringify(appData); appData.camps = appData.camps.filter(c => c.id !== campId);
+            saveData(); toastUndo('Kamp silindi.', s0);
         }
 
         function closeAddCampModal() { document.getElementById('add-camp-modal').classList.add('hidden'); }
         // Haftalık Program
         function renderWeeklyProgram() {
             const container = document.getElementById('weekly-days-grid');
-            container.innerHTML = '';
+            container.innerHTML = ''; const we = document.getElementById('weekly-empty'); if (we) we.classList.toggle('hidden', Object.values(appData.weekly).some(a => a.length));
             const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 
             days.forEach(day => {
@@ -773,8 +758,8 @@
         }
 
         function deleteWeeklyTask(day, index) {
-            appData.weekly[day].splice(index, 1);
-            saveData();
+            const s0 = JSON.stringify(appData); appData.weekly[day].splice(index, 1);
+            saveData(); toastUndo('Görev silindi.', s0);
         }
 
         function addWeeklyTaskPrompt(day) {
@@ -786,10 +771,7 @@
         }
 
         function clearWeeklyProgram() {
-            if (confirm('Tüm haftalık programı sıfırlamak istediğine emin misin?')) {
-                Object.keys(appData.weekly).forEach(d => appData.weekly[d] = []);
-                saveData();
-            }
+            undoable('Haftalık program silindi.', () => { Object.keys(appData.weekly).forEach(d => appData.weekly[d] = []); saveData(); });
         }
 
         // Müfredat Konu Takip
@@ -814,18 +796,20 @@
             const filter = document.getElementById('curriculum-filter').value, tf = document.getElementById('topic-filter').value;
             container.innerHTML = '';
 
-            const filtered = appData.curriculum.filter(c => filter === 'all' || c.category === filter);
+            const qs = ((document.getElementById('topic-search') || {}).value || '').trim().toLocaleLowerCase('tr'), hit = t => !qs || t.name.toLocaleLowerCase('tr').includes(qs);
+            const filtered = appData.curriculum.filter(c => (filter === 'all' || c.category === filter) && (!qs || c.topics.some(hit)));
+            if (!filtered.length) container.innerHTML = `<div class="md:col-span-2 text-center text-sm text-slate-600 dark:text-slate-400 py-10">${qs ? 'Aramaya uyan konu yok.' : 'Gösterilecek ders yok.'}</div>`;
 
             filtered.forEach((item, cIndex) => {
                 const totalT = item.topics.length;
                 const compT = item.topics.filter(t => t.completed).length;
                 const pct = totalT > 0 ? Math.round((compT / totalT) * 100) : 0;
 
-                const th = getLessonTheme(item.lesson), isOpen = openLessons.has(item.lesson) || tf !== 'all';
+                const th = getLessonTheme(item.lesson), isOpen = openLessons.has(item.lesson) || tf !== 'all' || !!qs;
                 const card = document.createElement('div');
                 card.className = `bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 border-t-4 ${th.top} shadow-sm space-y-3`;
                 
-                let topicsHtml = item.topics.map((t, tIndex) => (tf === 'all' || (tf === 'bitmeyen' && !t.completed) || tf === t.flag) ? `
+                let topicsHtml = item.topics.map((t, tIndex) => hit(t) && (tf === 'all' || (tf === 'bitmeyen' && !t.completed) || tf === t.flag) ? `
                     <div class="py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none">
                         <div class="flex items-start justify-between gap-2 text-xs">
                             <label class="flex items-start space-x-2 min-w-0"><input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleCurriculumTopic('${item.lesson}', ${tIndex})" style="accent-color:${th.accent}" class="w-4 h-4 mt-0.5 rounded cursor-pointer shrink-0"><span class="${t.completed ? 'line-through text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'}">${t.name}</span></label>
@@ -864,11 +848,11 @@
         let timerInterval = null;
         let timerSeconds = 0;
         let timerRunning = false, timerBase = 0, timerStartAt = null;
-        let currentTimerMode = 'stopwatch';
+        let currentTimerMode = 'stopwatch', pomoBreak = false, wakeLock = null;
 
         function setTimerMode(mode) {
             currentTimerMode = mode;
-            pauseTimer(); timerBase = 0; timerStartAt = null; saveTimerState();
+            pauseTimer(); pomoBreak = false; timerBase = 0; timerStartAt = null; saveTimerState();
             ['stopwatch', 'pomodoro', 'deep'].forEach(m => {
                 const btn = document.getElementById(`btn-mode-${m}`);
                 if (btn) btn.className = m === mode ? "px-3 py-1.5 rounded-xl bg-white dark:bg-slate-700 shadow-sm transition font-bold" : "px-3 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 transition font-bold";
@@ -906,10 +890,9 @@
             const reader = new FileReader();
             reader.onload = function(e) {
                 try {
-                    appData = JSON.parse(e.target.result);
-                    mergeMissingLessons();
-                    saveData();
-                    alert('Yedek yüklendi!');
+                    const s0 = JSON.stringify(appData), nd = JSON.parse(e.target.result); if (!nd || !nd.curriculum) throw 0;
+                    appData = nd; mergeMissingLessons(); saveData(); renderSyncCard(true);
+                    toastUndo('Yedek yüklendi.', s0);
                 } catch (err) { alert('Hatalı dosya.'); }
             };
             reader.readAsText(file);
@@ -972,11 +955,21 @@
             const week = [...Array(7)].map((_, i) => addDays(today(), i - 6)), mx = Math.max(60, ...week.map(d => dayLog(d).total));
             const wTotal = week.reduce((a, d) => a + dayLog(d).total, 0);
             const due = appData.reviews.filter(r => !r.done && r.due <= today()).sort((a, b) => a.due.localeCompare(b.due));
+            const wDue = appData.wrongs.filter(w => w.due && w.due <= today()).sort((a, b) => a.due.localeCompare(b.due));
             const bd = st.lastBackup ? Math.floor((Date.now() - st.lastBackup) / 864e5) : null;
-            const welcome = (st.welcomed || (gcfg() && gcfg().on)) ? '' : `<div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-sm space-y-1"><div class="font-bold text-indigo-900 dark:text-indigo-200">Hoş geldin!</div><ul class="list-disc pl-5 font-medium text-slate-800 dark:text-slate-200 space-y-0.5"><li>Yaptığın değişiklikler anında kaydedilir.</li><li>Kamplar sekmesinden playlist ekle, Konu sekmesinden bitirdiklerini tikle, tekrarlar otomatik gelir.</li><li>Denemeleri, yanlışları ve çözdüğün soruları gir, takvimde geçmişini gör.</li>${gClientId() ? `<li>Google ile devam edersen kayıtların kendi Drive\'ında yedeklenir ve telefon ile bilgisayar arasında eşitlenir.</li>` : ''}</ul><div class="flex flex-wrap gap-2 pt-1">${gClientId() ? `<button onclick="gHeaderClick()" class="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-xl active:scale-95">Google ile devam et</button>` : ''}<button onclick="appData.settings.welcomed=true;saveData()" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl active:scale-95">${gClientId() ? 'Misafir olarak devam et' : 'Anladım'}</button></div></div>`;
+            const ob = st.obStep || 1, hasG = !!gClientId();
+            const obRow = (n, title, body) => `<div class="p-3 rounded-2xl ${ob === n ? 'bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700' : 'opacity-60'} space-y-2"><div class="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-slate-100"><span class="w-6 h-6 rounded-full ${ob > n ? 'bg-emerald-600' : 'bg-indigo-600'} text-white text-xs flex items-center justify-center">${ob > n ? '✓' : n}</span>${title}</div>${ob === n ? body : ''}</div>`;
+            const welcome = (st.welcomed || (gcfg() && gcfg().on)) ? '' : `<div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-sm space-y-3"><div class="font-bold text-indigo-900 dark:text-indigo-200 text-base">Hoş geldin! 3 adımda hazırsın.</div>
+                ${obRow(1, 'Sınav tarihi ve günlük hedef', `<div class="flex flex-wrap gap-2 items-center"><input id="ob-date" type="date" value="${st.tyt}" class="${INP} !w-auto"><input id="ob-goal" type="number" min="30" step="30" value="${st.dailyGoal || 240}" class="${INP} !w-24"><span class="text-xs font-semibold text-slate-700 dark:text-slate-300">dk / gün</span><button onclick="obNext(1)" class="${BTN}">Devam</button></div>`)}
+                ${obRow(2, 'Hedef bölüm ve puan', `<div class="grid grid-cols-2 gap-2"><input id="ob-uni" placeholder="Üniversite" class="${INP}"><input id="ob-dept" placeholder="Bölüm" class="${INP}"><input id="ob-score" type="number" placeholder="Hedef puan" class="${INP}"></div><div class="flex gap-2"><button onclick="obNext(2)" class="${BTN}">Kaydet ve devam</button><button onclick="obNext(2,true)" class="px-4 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-bold rounded-2xl">Sonra</button></div>`)}
+                ${obRow(3, hasG ? 'Google ile giriş (kayıtların yedeklensin)' : 'Hazırsın', `<div class="flex flex-wrap gap-2">${hasG ? `<button onclick="appData.settings.welcomed=true;saveData();gHeaderClick()" class="${BTN}">Google ile giriş yap</button>` : ''}<button onclick="appData.settings.welcomed=true;saveData()" class="px-4 py-2.5 ${hasG ? 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200' : 'bg-indigo-600 text-white'} text-sm font-bold rounded-2xl">${hasG ? 'Misafir olarak devam et' : 'Başla'}</button></div>`)}
+            </div>`;
             const banner = (!(gcfg() && gcfg().on) && gClientId() && st.welcomed && !st.loginDismissed) ? `<div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-sm"><span class="font-semibold text-slate-800 dark:text-slate-200">Google ile giriş yap, kayıtların her cihazında aynı olsun.</span><span class="flex gap-2 shrink-0"><button onclick="gHeaderClick()" class="px-3.5 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl active:scale-95">Giriş yap</button><button onclick="appData.settings.loginDismissed=true;saveData()" class="px-3 py-2 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl">Kapat</button></span></div>` : '';
             const chips = (d, kind) => { const L = dayLog(d), o = kind === 'q' ? (L.ql || {}) : L.lessons, fn = kind === 'q' ? 'delQ' : 'delStudy', u = kind === 'q' ? '' : ' dk'; const k = Object.keys(o); return k.length ? `<div class="flex flex-wrap gap-1.5">${k.map(x => `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-800 dark:text-slate-200">${esc(x)} ${o[x]}${u}<button onclick="${fn}('${d}','${x}')" title="Geri al" class="text-slate-500 hover:text-rose-600">✕</button></span>`).join('')}</div>` : ''; };
             const goal = st.dailyGoal || 240, tm = dayLog(today()).total, qNow = dayLog(today()).q || 0, qWeek = week.reduce((a, d) => a + (dayLog(d).q || 0), 0), hit = week.filter(d => dayLog(d).total >= goal).length;
+            const dist = {}; week.forEach(d => { const o = dayLog(d).lessons || {}; Object.keys(o).forEach(k => dist[k] = (dist[k] || 0) + o[k]); });
+            const dk = Object.keys(dist).sort((a, b) => dist[b] - dist[a]), dmx = Math.max(1, ...dk.map(k => dist[k]));
+            const lessonDist = dk.length ? `<div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2"><div class="text-xs font-bold text-slate-800 dark:text-slate-200">Derslere göre (son 7 gün)</div>${dk.map(k => `<div class="flex items-center gap-2 text-xs"><span class="w-24 shrink-0 font-semibold text-slate-700 dark:text-slate-300 truncate">${esc(k)}</span><div class="flex-1 h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-indigo-500" style="width:${dist[k] / dmx * 100}%"></div></div><span class="w-14 text-right font-bold text-slate-800 dark:text-slate-200">${dist[k] >= 60 ? (dist[k] / 60).toFixed(1) + ' sa' : dist[k] + ' dk'}</span></div>`).join('')}</div>` : '';
             const goalCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Günlük Hedef</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Son 7 günde ${hit} gün tuttu</span></div><div class="flex justify-between text-sm font-bold text-slate-900 dark:text-slate-100"><span>${tm} dk / ${goal} dk</span><span class="${tm >= goal ? 'text-emerald-700 dark:text-emerald-300' : 'text-indigo-700 dark:text-indigo-300'}">%${Math.min(100, Math.round(tm / goal * 100))}</span></div><div class="h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="${tm >= goal ? 'bg-emerald-600' : 'bg-indigo-600'} h-full transition-all" style="width:${Math.min(100, tm / goal * 100)}%"></div></div>${chips(today(), 'study')}<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">Hedef (dk)<input type="number" min="30" step="30" value="${goal}" onchange="appData.settings.dailyGoal=Math.max(30,+this.value||240);saveData()" class="${INP} !w-24"></label></div>`;
             const q0 = appData.curriculum[0], qCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Çözülen Soru</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Bugün ${qNow} · 7 gün ${qWeek}</span></div>
                 <select id="q-lesson" onchange="qTopics()" class="${INP} font-bold">${appData.curriculum.map(c => `<option>${esc(c.lesson)}</option>`).join('')}</select>
@@ -1002,8 +995,8 @@
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 ${goalCard}${qCard}
-                <div class="${CARD}"><h3 class="font-bold text-lg mb-3">Bugünün Tekrarları <span class="text-xs font-bold text-amber-700 dark:text-amber-300">(${due.length})</span></h3>
-                    <div class="space-y-2 max-h-44 overflow-y-auto">${due.map(r => `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-xs"><span class="font-semibold text-slate-800 dark:text-slate-200">${esc(r.lesson)}: ${esc(r.topic)} <span class="text-amber-800 dark:text-amber-300">(${r.step}. tekrar${r.due < today() ? ', gecikmiş' : ''})</span></span><button onclick="doneReview('${r.id}')" class="shrink-0 px-2.5 py-1 bg-amber-600 text-white rounded-lg font-bold">Tamam</button></div>`).join('') || '<div class="text-xs text-slate-600 dark:text-slate-400 py-6 text-center">Bugün tekrar yok. Konu bitirdikçe 1, 3, 7 ve 21. günlere otomatik eklenir.</div>'}</div>
+                <div class="${CARD}"><h3 class="font-bold text-lg mb-3">Bugünün Tekrarları <span class="text-xs font-bold text-amber-700 dark:text-amber-300">(${due.length + wDue.length})</span></h3>
+                    <div class="space-y-2 max-h-44 overflow-y-auto">${wDue.map(w => `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-xs"><span class="font-semibold text-slate-800 dark:text-slate-200">Yanlış: ${esc(w.lesson)} - ${esc(w.topic)} <span class="text-rose-800 dark:text-rose-300">(${(w.step || 0) + 1}. tekrar)</span></span><button onclick="bumpWrong('${w.id}')" class="shrink-0 px-2.5 py-1 bg-rose-600 text-white rounded-lg font-bold">Çözdüm</button></div>`).join('')}${due.map(r => `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-xs"><span class="font-semibold text-slate-800 dark:text-slate-200">${esc(r.lesson)}: ${esc(r.topic)} <span class="text-amber-800 dark:text-amber-300">(${r.step}. tekrar${r.due < today() ? ', gecikmiş' : ''})</span></span><button onclick="doneReview('${r.id}')" class="shrink-0 px-2.5 py-1 bg-amber-600 text-white rounded-lg font-bold">Tamam</button></div>`).join('') || (wDue.length ? '' : '<div class="text-xs text-slate-600 dark:text-slate-400 py-6 text-center">Bugün tekrar yok. Konu bitirdikçe 1, 3, 7 ve 21. günlere otomatik eklenir.</div>')}</div>
                 </div>
             </div>
             <details ${moreOpen ? 'open' : ''} ontoggle="moreOpen=this.open">
@@ -1013,7 +1006,8 @@
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         ${weakCard}
                         <div class="${CARD}"><h3 class="font-bold text-lg mb-4">Son 7 Gün Çalışma</h3>
-                    <div class="flex items-end justify-between gap-2 h-36">${week.map(d => { const m = dayLog(d).total; return `<div class="flex-1 flex flex-col items-center justify-end h-full"><span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${m || ''}</span><div class="w-full rounded-t-lg ${d === today() ? 'bg-indigo-600' : 'bg-indigo-300 dark:bg-indigo-800'}" style="height:${Math.max(m ? 4 : 0, m / mx * 100)}%"></div><span class="text-[11px] mt-1 text-slate-600 dark:text-slate-400 font-semibold">${DAYS_TR[(new Date(d + 'T12:00:00').getDay() + 6) % 7].slice(0, 3)}</span></div>`; }).join('')}</div>
+                    <div class="flex items-end justify-between gap-2 h-36">${week.map(d => { const m = dayLog(d).total; return `<div class="flex-1 flex flex-col items-center justify-end h-full"><span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${m || ''}</span><div class="w-full rounded-t-lg ${d === today() ? 'bg-indigo-600' : 'bg-indigo-300 dark:bg-indigo-800'}" style="height:${Math.max(m ? 4 : 0, m / mx * 100)}%"></div><span class="text-[11px] mt-1 text-slate-600 dark:text-slate-400 font-semibold">${['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][(new Date(d + 'T12:00:00').getDay() + 6) % 7]}</span></div>`; }).join('')}</div>
+                    ${lessonDist}
                 </div>
                     </div>
                 </div>
@@ -1048,7 +1042,7 @@
             if (type !== 'TYT') { e.ayt = readPart('a', GA); if (!e.ayt) return; }
             appData.denemeler.push(e); appData.denemeler.sort((a, b) => a.date.localeCompare(b.date)); saveData();
         }
-        function delExam(id) { appData.denemeler = appData.denemeler.filter(e => e.id !== id); saveData(); }
+        function delExam(id) { const s0 = JSON.stringify(appData); appData.denemeler = appData.denemeler.filter(e => e.id !== id); saveData(); toastUndo('Deneme silindi.', s0); }
         function renderExams() {
             const el = document.getElementById('tab-exams'); if (!el) return;
             const focus = document.activeElement && el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'date' ? document.activeElement.id : null;
@@ -1062,7 +1056,10 @@
             }).join('');
             const lessonCard = ex.length ? `<div class="${CARD}"><h3 class="font-bold">Ders Bazlı Son Durum</h3><p class="text-[11px] text-slate-600 dark:text-slate-400 mb-3">Son denemene göre; ok, bir önceki denemeyle net farkını gösterir.</p><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">${lc(GT, 'tyt', 'TYT', 'bg-indigo-600')}${lc(GA, 'ayt', 'AYT', 'bg-teal-600')}</div></div>` : '';
             const trend = ex.slice(-8).map(e => { const a = e.tyt ? nt(e.tyt, GT) : null, b = e.ayt ? nt(e.ayt, GA) : null; return `<div class="text-xs"><div class="flex justify-between font-semibold text-slate-800 dark:text-slate-200"><span>${esc(e.name)} <span class="text-slate-600 dark:text-slate-400">${e.date}</span></span><span>${a !== null ? 'TYT ' + a.toFixed(1) : ''} ${b !== null ? 'AYT ' + b.toFixed(1) : ''}</span></div>${a !== null ? bar(a, 120, 'bg-indigo-600') : ''}${b !== null ? `<div class="mt-1">${bar(b, 80, 'bg-teal-600')}</div>` : ''}</div>`; }).join('');
-            el.innerHTML = `
+            const exEmpty = ex.length ? '' : `<div class="p-5 rounded-3xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><p class="text-sm font-semibold text-slate-800 dark:text-slate-200">Girdiğin denemelerden netin, tahmini puanın ve gelişim grafiğin otomatik çıkar.</p><button onclick="document.getElementById('ex-name').focus()" class="${BTN} shrink-0">İlk denemeyi ekle</button></div>`;
+            const pts = ex.slice(-12), W = 300, H = 110, ser = (key, g, col) => { const v = pts.map((e, i) => e[key] ? [i, nt(e[key], g)] : null).filter(Boolean); if (v.length < 1) return ''; const mx = 120, X = i => pts.length > 1 ? 14 + i / (pts.length - 1) * (W - 28) : W / 2, Y = n => H - 14 - Math.max(0, n) / mx * (H - 28); return `<polyline fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${v.map(([i, n]) => X(i) + ',' + Y(n)).join(' ')}"/>${v.map(([i, n]) => `<circle cx="${X(i)}" cy="${Y(n)}" r="3.5" fill="${col}"/>`).join('')}<text x="${X(v[v.length - 1][0])}" y="${Y(v[v.length - 1][1]) - 7}" text-anchor="middle" font-size="10" font-weight="700" fill="${col}">${v[v.length - 1][1].toFixed(1)}</text>`; };
+            const chart = ex.length ? `<div class="space-y-1"><div class="flex justify-between items-center text-xs font-bold text-slate-800 dark:text-slate-200"><span>Net gelişimi (son ${pts.length} deneme)</span><span class="flex gap-3"><span class="text-indigo-600 dark:text-indigo-400">● TYT</span><span class="text-teal-600 dark:text-teal-400">● AYT</span></span></div><svg viewBox="0 0 ${W} ${H}" class="w-full h-32 rounded-2xl bg-slate-50 dark:bg-slate-800/50" role="img" aria-label="Deneme net grafiği"><line x1="14" y1="${H - 14}" x2="${W - 14}" y2="${H - 14}" stroke="currentColor" stroke-opacity=".15"/>${ser('tyt', GT, '#4f46e5')}${ser('ayt', GA, '#0d9488')}</svg>${pts.length < 2 ? '<div class="text-[11px] text-slate-600 dark:text-slate-400">Çizgi için en az 2 deneme gerekir.</div>' : ''}</div>` : '';
+            el.innerHTML = exEmpty + `
             <div class="${CARD}"><h2 class="text-xl font-bold">Deneme & Net Takibi</h2><p class="text-sm text-slate-600 dark:text-slate-400">Doğru (D) ve yanlış (Y) gir, net otomatik hesaplansın (4 yanlış 1 doğruyu götürür). Sayısal puan için TYT + AYT birlikte girilmeli.</p></div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div class="${CARD} space-y-4">
@@ -1080,7 +1077,7 @@
                     <div class="grid grid-cols-2 gap-2"><input id="g-uni" placeholder="Üniversite" class="${INP}"><input id="g-dept" placeholder="Bölüm" class="${INP}"><input id="g-score" type="number" step="0.01" placeholder="Taban puan (SAY)" class="${INP}"><input id="g-rank" placeholder="Başarı sırası" class="${INP}"></div>
                     <div class="flex gap-2"><button onclick="addGoal()" class="${BTN} flex-1">Hedef Ekle</button><button onclick="window.open('https://yokatlas.yok.gov.tr/','_blank','noopener')" class="px-4 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-bold rounded-2xl active:scale-95">YÖK Atlas'ı Aç</button></div>
                     <p class="text-[11px] text-slate-600 dark:text-slate-400">Taban puan ve sıralamayı YÖK Atlas'tan bakıp gir. Puan tahmini 0.4×TYT + 0.6×AYT ile yaklaşık hesaplanır, gerçek puan ±20-40 sapabilir.</p>
-                    <div class="space-y-3 pt-2">${trend}</div>
+                    ${chart}<div class="space-y-3 pt-2">${trend}</div>
                 </div>
             </div>
             ${lessonCard}
@@ -1093,8 +1090,48 @@
             if (!q('g-dept') || !q('g-score')) { alert('Bölüm ve taban puanı gir.'); return; }
             appData.settings.goals.push({ id: 'g_' + Date.now(), uni: q('g-uni'), dept: q('g-dept'), score: q('g-score'), rank: q('g-rank') }); saveData();
         }
-        function delGoal(id) { appData.settings.goals = appData.settings.goals.filter(g => g.id !== id); saveData(); }
+        function delGoal(id) { const s0 = JSON.stringify(appData); appData.settings.goals = appData.settings.goals.filter(g => g.id !== id); saveData(); toastUndo('Hedef silindi.', s0); }
 
+        function fontSize() { return localStorage.getItem('yks_font') || 'm'; }
+        function applyFont() { document.documentElement.style.fontSize = { s: '14px', m: '16px', l: '18px' }[fontSize()] || '16px'; }
+        function setFontSize(k) { localStorage.setItem('yks_font', k); applyFont(); renderSyncCard(true); }
+        applyFont();
+        function downloadReminder() {
+            const t = (document.getElementById('rem-time') || {}).value || '20:00', [h, m] = t.split(':'), d = today().replace(/-/g, '');
+            const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//YKS Kocum//TR', 'BEGIN:VEVENT', 'UID:yks-hatirlatma@yks-kocum', 'DTSTAMP:' + d + 'T000000Z', `DTSTART:${d}T${h}${m}00`, 'DURATION:PT15M', 'RRULE:FREQ=DAILY', 'SUMMARY:YKS Koçum: bugünkü çalışmanı kaydet', 'DESCRIPTION:Bugünkü hedefini ve tekrarlarını kontrol et.', 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:YKS Koçum', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+            const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), a = document.createElement('a'); a.href = url; a.download = 'yks_hatirlatma.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+            toast('Dosyayı açıp takvimine ekle.');
+        }
+        function obNext(n, skip) {
+            const st = appData.settings, v = id => (document.getElementById(id) || {}).value || '';
+            if (n === 1) { if (v('ob-date')) st.tyt = v('ob-date'); st.dailyGoal = Math.max(30, +v('ob-goal') || 240); }
+            if (n === 2 && !skip) { if (!v('ob-dept').trim() || !v('ob-score').trim()) { toast('Bölüm ve puanı gir ya da "Sonra" de.'); return; } st.goals.push({ id: 'g_' + Date.now(), uni: v('ob-uni').trim(), dept: v('ob-dept').trim(), score: v('ob-score').trim(), rank: '' }); }
+            st.obStep = n + 1; saveData();
+        }
+        function toastUndo(msg, snap) {
+            const d = document.createElement('div'); d.className = 'fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] pl-4 pr-2 py-2 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold shadow-lg max-w-[92%] flex items-center gap-3';
+            const sp = document.createElement('span'); sp.innerText = msg; const b = document.createElement('button');
+            b.className = 'px-3 py-1.5 rounded-xl bg-indigo-500 text-white text-xs font-bold active:scale-95'; b.innerText = 'Geri al';
+            b.onclick = () => { d.remove(); restoreSnap(snap); toast('Geri alındı.'); }; d.append(sp, b); document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
+        }
+        function restoreSnap(snap) { appData = typeof snap === 'string' ? JSON.parse(snap) : snap; mergeMissingLessons(); saveData(); }
+        function undoable(msg, fn) { const snap = JSON.stringify(appData); fn(); toastUndo(msg, snap); }
+        // Günlük otomatik anlık yedek (son 7 gün, fotoğraflar hariç)
+        function takeDailySnapshot() {
+            try {
+                const k = 'yks_snaps'; let a = JSON.parse(localStorage.getItem(k) || '[]'); if (a.some(x => x.d === today())) return;
+                if (!appData.camps.length && !appData.denemeler.length && !appData.wrongs.length && !appData.curriculum.some(c => c.topics.some(t => t.completed))) return;
+                const c = JSON.parse(JSON.stringify(appData)); c.wrongs.forEach(w => { if (w.img) { w.img = null; w.imgStripped = true; } });
+                a.push({ d: today(), data: c }); a = a.slice(-7); localStorage.setItem(k, JSON.stringify(a));
+            } catch (e) { }
+        }
+        function listSnaps() { try { return JSON.parse(localStorage.getItem('yks_snaps') || '[]').reverse(); } catch (e) { return []; } }
+        function restoreDay(d) {
+            const a = listSnaps(), x = a.find(y => y.d === d); if (!x) return;
+            const cur = JSON.stringify(appData), snap = JSON.parse(JSON.stringify(x.data)), img = {}; appData.wrongs.forEach(w => { if (w.img) img[w.id] = w.img; });
+            snap.wrongs.forEach(w => { if (w.imgStripped) { w.img = img[w.id] || null; delete w.imgStripped; } });
+            appData = snap; mergeMissingLessons(); saveData(); renderSyncCard(true); toastUndo(d + ' tarihli kayda dönüldü.', cur);
+        }
         function toast(msg) {
             const d = document.createElement('div'); d.className = 'fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold shadow-lg max-w-[90%]';
             d.innerText = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
@@ -1141,17 +1178,18 @@
         const REASONS = ['Bilgi eksiği','Dikkat hatası','İşlem hatası','Süre yetmedi','Kavram yanılgısı'];
         function addWrong() {
             const q = id => document.getElementById(id).value.trim(); if (!q('w-topic')) { alert('Konu / soru bilgisini yaz.'); return; }
-            appData.wrongs.unshift({ id: 'x_' + Date.now(), date: today(), lesson: q('w-lesson'), topic: q('w-topic'), reason: q('w-reason'), exam: q('w-exam'), note: q('w-note'), img: pendingImg, solved: 0 }); pendingImg = null; document.getElementById('w-topic').value = ''; document.getElementById('w-note').value = ''; saveData();
+            appData.wrongs.unshift({ id: 'x_' + Date.now(), date: today(), lesson: q('w-lesson'), topic: q('w-topic'), reason: q('w-reason'), exam: q('w-exam'), note: q('w-note'), img: pendingImg, solved: 0, step: 0, due: addDays(today(), 1) }); pendingImg = null; document.getElementById('w-topic').value = ''; document.getElementById('w-note').value = ''; saveData();
         }
-        function bumpWrong(id) { const w = appData.wrongs.find(x => x.id === id); if (w) { w.solved++; saveData(); } }
-        function delWrong(id) { appData.wrongs = appData.wrongs.filter(x => x.id !== id); saveData(); }
+        function bumpWrong(id) { const w = appData.wrongs.find(x => x.id === id); if (w) { w.solved++; const iv = [1, 3, 7, 21]; w.step = (w.step || 0) + 1; w.due = w.step < iv.length ? addDays(today(), iv[w.step]) : null; saveData(); } }
+        function delWrong(id) { const s0 = JSON.stringify(appData); appData.wrongs = appData.wrongs.filter(x => x.id !== id); saveData(); toastUndo('Soru silindi.', s0); }
         function renderWrong() {
             const el = document.getElementById('tab-wrong'); if (!el) return;
             const keep = {}; ['w-lesson','w-topic','w-reason','w-note','w-exam','wf-lesson','wf-reason'].forEach(i => { const n = document.getElementById(i); if (n) keep[i] = n.value; });
             const fl = keep['wf-lesson'] || 'all', fr = keep['wf-reason'] || 'all', ws = appData.wrongs;
             const list = ws.filter(w => (fl === 'all' || w.lesson === fl) && (fr === 'all' || w.reason === fr));
             const lessons = appData.curriculum.map(c => c.lesson), opt = (a, v) => a.map(x => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
-            el.innerHTML = `
+            const wEmpty = ws.length ? '' : `<div class="p-5 rounded-3xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><p class="text-sm font-semibold text-slate-800 dark:text-slate-200">Yanlış yaptığın soruyu buraya yaz; 1, 3, 7 ve 21 gün sonra sana tekrar çözdürülür.</p><button onclick="document.getElementById('w-topic').focus()" class="${BTN} shrink-0">İlk soruyu ekle</button></div>`;
+            el.innerHTML = wEmpty + `
             <div class="${CARD}"><h2 class="text-xl font-bold">Yanlış Defteri</h2><p class="text-sm text-slate-600 dark:text-slate-400">Yanlış yaptığın soruyu nedeniyle kaydet, daha sonra tekrar çöz ve sayacı artır.</p>
                 <div class="flex flex-wrap gap-2 mt-3">${REASONS.map(r => `<span class="px-3 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">${r}: ${ws.filter(w => w.reason === r).length}</span>`).join('')}</div></div>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1165,13 +1203,13 @@
                     ${pendingImg ? `<div class="space-y-1"><img src="${pendingImg}" class="rounded-xl max-h-40"><button onclick="pendingImg=null;renderWrong();lucide.createIcons()" class="text-xs font-bold text-rose-700 dark:text-rose-300">Fotoğrafı kaldır</button></div>` : ''}
                     <button onclick="addWrong()" class="${BTN} w-full">Ekle</button></div>
                 <div class="${CARD} lg:col-span-2 space-y-3"><div class="grid grid-cols-2 gap-2"><select id="wf-lesson" onchange="renderWrong()" class="${INP} font-bold"><option value="all">Tüm Dersler</option>${opt(lessons, fl)}</select><select id="wf-reason" onchange="renderWrong()" class="${INP} font-bold"><option value="all">Tüm Nedenler</option>${opt(REASONS, fr)}</select></div>
-                    <div class="space-y-2 max-h-[520px] overflow-y-auto">${list.map(w => `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-xs space-y-1"><div class="flex justify-between gap-2"><div class="font-bold text-sm text-slate-900 dark:text-slate-100">${esc(w.topic)}</div><button onclick="delWrong('${w.id}')" class="text-slate-500 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div><div class="text-slate-700 dark:text-slate-300 font-medium">${esc(w.lesson)} · <span class="text-rose-700 dark:text-rose-300 font-bold">${esc(w.reason)}</span> · ${w.date}${w.exam ? ' · ' + esc((appData.denemeler.find(e => e.id === w.exam) || {}).name || 'Deneme') : ''}</div>${w.note ? `<div class="text-slate-800 dark:text-slate-200">${esc(w.note)}</div>` : ''}${w.img ? `<img src="${w.img}" onclick="viewImg('${w.id}')" class="rounded-xl max-h-52 cursor-zoom-in">` : ''}<button onclick="bumpWrong('${w.id}')" class="px-2.5 py-1 rounded-lg font-bold ${w.solved ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'}">Tekrar çözdüm (${w.solved})</button></div>`).join('') || '<div class="text-xs text-slate-600 dark:text-slate-400 text-center py-10">Kayıt yok.</div>'}</div></div>
+                    <div class="space-y-2 max-h-[520px] overflow-y-auto">${list.map(w => `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-xs space-y-1"><div class="flex justify-between gap-2"><div class="font-bold text-sm text-slate-900 dark:text-slate-100">${esc(w.topic)}</div><button onclick="delWrong('${w.id}')" class="text-slate-500 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div><div class="text-slate-700 dark:text-slate-300 font-medium">${esc(w.lesson)} · <span class="text-rose-700 dark:text-rose-300 font-bold">${esc(w.reason)}</span> · ${w.date}${w.exam ? ' · ' + esc((appData.denemeler.find(e => e.id === w.exam) || {}).name || 'Deneme') : ''}</div>${w.note ? `<div class="text-slate-800 dark:text-slate-200">${esc(w.note)}</div>` : ''}${w.img ? `<img src="${w.img}" onclick="viewImg('${w.id}')" class="rounded-xl max-h-52 cursor-zoom-in">` : ''}${w.due ? `<div class="text-[11px] font-bold ${w.due <= today() ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-400'}">Sonraki tekrar: ${w.due <= today() ? 'bugün' : w.due}</div>` : ''}<button onclick="bumpWrong('${w.id}')" class="px-2.5 py-1 rounded-lg font-bold ${w.solved ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'}">Tekrar çözdüm (${w.solved})</button></div>`).join('') || '<div class="text-xs text-slate-600 dark:text-slate-400 text-center py-10">Kayıt yok.</div>'}</div></div>
             </div>`;
         }
 
         // ===== Veriye bağlı plan ve koç =====
         function autoFillAIPlan() {
-            if (Object.values(appData.weekly).some(a => a.length) && !confirm('Mevcut haftalık program silinip yeniden oluşturulacak. Devam edilsin mi?')) return;
+            const s0 = JSON.stringify(appData), hadW = Object.values(appData.weekly).some(a => a.length);
             const weakSet = new Set(weakTopics().map(o => o.lesson + '|' + o.topic));
             const rank = x => (weakSet.has(x.lesson + '|' + x.t.name) ? -2 : 0) +  (x.t.flag === 'zor' ? -2 : x.t.flag === 'tekrar' ? -1 : 0) + lessonPct(appData.curriculum.find(c => c.lesson === x.lesson));
             const by = {}; allTopics().filter(x => !x.t.completed).sort((a, b) => rank(a) - rank(b)).forEach(x => (by[x.lesson] = by[x.lesson] || []).push(x));
@@ -1186,7 +1224,7 @@
                 else { const x = pick(); if (x) tasks.push(`${x.lesson}: ${x.t.name} (video + 30 soru)`); tasks.push('Haftalık genel tekrar + yanlış defteri'); }
                 appData.weekly[d] = tasks.map((t, k) => mk(t, n++ + k));
             });
-            saveData(); alert('Program; eksik konuların, zorlandıkların ve ders ilerlemene göre oluşturuldu.');
+            saveData(); hadW ? toastUndo('Program yeniden oluşturuldu.', s0) : toast('Program eksik konulara ve ders ilerlemene göre oluşturuldu.');
         }
 
         // ===== Etkinlik günlüğü =====
@@ -1379,10 +1417,10 @@
             appData.curriculum.push({ category: /^ayt/i.test(name) ? 'AYT' : 'TYT', lesson: name, topics: [] }); saveData();
         }
         function delLesson(lesson) {
-            if (!confirm(`"${lesson}" dersi ve bütün konuları silinsin mi? Bu işlem geri alınamaz.`)) return;
+            const snap0 = JSON.stringify(appData);
             appData.curriculum = appData.curriculum.filter(c => c.lesson !== lesson);
             appData.reviews = appData.reviews.filter(r => r.lesson !== lesson);
-            const h = appData.settings.hiddenLessons || (appData.settings.hiddenLessons = []); if (!h.includes(lesson)) h.push(lesson); saveData();
+            const h = appData.settings.hiddenLessons || (appData.settings.hiddenLessons = []); if (!h.includes(lesson)) h.push(lesson); saveData(); toastUndo(`"${lesson}" silindi.`, snap0);
         }
         function addTopic(lesson, input) {
             const name = clean(input.value), c = appData.curriculum.find(x => x.lesson === lesson); if (!name || !c) return;
@@ -1391,9 +1429,9 @@
             c.topics.push({ name, completed: false }); saveData();
         }
         function delTopic(lesson, i) {
-            const c = appData.curriculum.find(x => x.lesson === lesson), t = c && c.topics[i]; if (!t || !confirm(`"${t.name}" konusu silinsin mi?`)) return;
+            const c = appData.curriculum.find(x => x.lesson === lesson), t = c && c.topics[i]; if (!t) return; const snap0 = JSON.stringify(appData);
             c.topics.splice(i, 1); appData.reviews = appData.reviews.filter(r => !(r.lesson === lesson && r.topic === t.name));
-            const ht = appData.settings.hiddenTopics || (appData.settings.hiddenTopics = {}); (ht[lesson] = ht[lesson] || []).push(t.name); saveData();
+            const ht = appData.settings.hiddenTopics || (appData.settings.hiddenTopics = {}); (ht[lesson] = ht[lesson] || []).push(t.name); saveData(); toastUndo(`"${t.name}" silindi.`, snap0);
         }
 
 
@@ -1589,17 +1627,16 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
 
         function renderGHeader() {
             const b = document.getElementById('g-header-btn'); if (!b) return; const g = gcfg();
-            b.style.display = (!gClientId() && !IS_ADMIN) ? 'none' : '';
+            b.style.display = '';
             const G = '<svg viewBox="0 0 48 48" class="w-4 h-4"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
-            b.innerHTML = g && g.on ? `${G}<span class="hidden sm:inline max-w-[140px] truncate">${esc(g.email || 'Bağlı')}</span><span id="g-dot" class="${dotCls()}">●</span>` : `${G}<span>Google ile devam et</span>`;
-            b.title = g && g.on ? 'Eşitleme açık. Ayrıntı için tıkla.' : 'Giriş yap, kayıtların Drive\'ında yedeklensin';
+            b.innerHTML = (!gClientId() && !(g && g.on)) ? `<i data-lucide="shield-check" class="w-4 h-4"></i><span class="whitespace-nowrap">Yedek</span>` : g && g.on ? `${G}<span class="hidden sm:inline max-w-[140px] truncate">${esc(g.email || 'Bağlı')}</span><span id="g-dot" class="${dotCls()}">●</span>` : `${G}<span class="whitespace-nowrap"><span class="sm:hidden">Giriş</span><span class="hidden sm:inline">Google ile devam et</span></span>`;
+            if (window.lucide) lucide.createIcons(); b.title = g && g.on ? 'Eşitleme açık. Ayrıntı için tıkla.' : 'Giriş yap, kayıtların Drive\'ında yedeklensin';
         }
         function renderSyncCard(open) {
             renderGHeader();
             const el = document.getElementById('sync-card'); if (!el) return; const c = syncCfg(), g = gcfg(), cid = gClientId(), secure = location.protocol === 'https:' || location.hostname === 'localhost';
-            if (!cid && !IS_ADMIN) { el.innerHTML = ''; return; }
-            const btn2 = 'px-4 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-bold rounded-2xl active:scale-95';
-            const gHtml = !cid ? `<div class="p-3 rounded-2xl bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-xs font-semibold">[Yönetici modu] Google Client ID tanımlı değil. Dosyadaki GOOGLE_CLIENT_ID satırına yaz ya da aşağıya gir.</div>
+                        const btn2 = 'px-4 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-bold rounded-2xl active:scale-95';
+            const gHtml = !cid && !IS_ADMIN ? `<p class="text-slate-700 dark:text-slate-300 font-medium">Google girişi bu sürümde kapalı. Kayıtların bu cihazda saklanır; aşağıdan yedek alabilirsin.</p>` : !cid ? `<div class="p-3 rounded-2xl bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-xs font-semibold">[Yönetici modu] Google Client ID tanımlı değil. Dosyadaki GOOGLE_CLIENT_ID satırına yaz ya da aşağıya gir.</div>
                     <div class="flex gap-2"><input id="g-cid" placeholder="Google Client ID (xxxx.apps.googleusercontent.com)" class="${INP}"><button onclick="gSaveCid()" class="${BTN} shrink-0">Kaydet</button></div>`
                 : !secure ? `<div class="p-3 rounded-2xl bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-xs font-semibold">Google girişi, dosya doğrudan açıldığında çalışmaz. Uygulamayı bir web adresinden (https://...) aç.</div>`
                 : g && g.on ? `<div id="g-status" class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 font-semibold text-emerald-900 dark:text-emerald-200">${esc(gMsg || 'Bağlı')}</div>
@@ -1629,6 +1666,15 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                     <input id="sync-url" placeholder="Project URL (https://xxxx.supabase.co)" class="${INP}"><input id="sync-key" type="password" placeholder="Publishable / anon anahtar" class="${INP}">
                     <div class="flex gap-2"><input id="sync-code" placeholder="Eşitleme kodu" class="${INP}"><button onclick="syncGenCode()" class="shrink-0 px-3 py-2 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl">Yeni kod üret</button></div>
                     <button onclick="syncConnect()" class="${BTN} w-full">Bağlan</button>`}</div></details>`}
+                    
+                    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"><div class="font-bold">Yedek</div>
+                        <div class="flex flex-wrap gap-2"><button onclick="exportData()" class="${btn2}">Yedek al (dosya)</button><label class="${btn2} cursor-pointer">Yedekten yükle<input type="file" id="importFile" onchange="importData(event)" class="hidden" accept=".json"></label></div>
+                        <details class="text-xs"><summary class="cursor-pointer font-bold text-indigo-800 dark:text-indigo-300">Geçmişe dön (son 7 gün)</summary><div class="mt-2 space-y-1.5">${listSnaps().length ? listSnaps().map(x => `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-800"><span class="font-semibold">${esc(x.d)} başı</span><button onclick="restoreDay('${esc(x.d)}')" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg font-bold active:scale-95">Bu kayda dön</button></div>`).join('') : '<p class="font-medium text-slate-600 dark:text-slate-400">Henüz otomatik yedek yok. Uygulamayı her gün ilk açtığında bir tane alınır.</p>'}<p class="text-[11px] text-slate-600 dark:text-slate-400">Dönersen şu anki durum silinmez; "Geri al" ile geri gelebilirsin. Soru fotoğrafları yedeğe girmez, ama mevcut fotoğraflar korunur.</p></div></details></div>
+                    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"><div class="font-bold">Görünüm ve hatırlatma</div>
+                        <div class="flex items-center gap-2 text-xs font-semibold">Yazı boyutu:${[['s','Küçük'],['m','Normal'],['l','Büyük']].map(([k,l]) => `<button onclick="setFontSize('${k}')" class="px-3 py-1.5 rounded-lg font-bold ${fontSize() === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}</div>
+                        <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">Günlük hatırlatma<input id="rem-time" type="time" value="20:00" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><button onclick="downloadReminder()" class="${btn2}">Takvime ekle (.ics)</button></div></div>
+                    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 space-y-1"><div class="font-bold text-xs text-slate-800 dark:text-slate-200">Gizlilik</div>
+                        <p>Verilerin bu tarayıcıda (localStorage) saklanır. Google ile giriş yaparsan kayıtların yalnızca senin Google Drive'ındaki uygulamaya özel gizli klasöre yazılır; geliştirici bu verilere erişemez ve başka bir yerde tutulmaz. Uygulama yalnızca e-posta adresini (hesabı göstermek için) ve bu gizli klasörü okur. Playlist çekerken yalnızca listenin adresi YouTube'a gönderilir.</p></div>
                 </div></details>`;
         }
 
@@ -1645,32 +1691,48 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
 
         // ===== Sayaç (saat tabanlı, yenilemeye dayanıklı) =====
         const timerElapsed = () => timerBase + (timerRunning && timerStartAt ? (Date.now() - timerStartAt) / 1000 : 0);
-        function saveTimerState() { try { localStorage.setItem('yks_timer', JSON.stringify({ mode: currentTimerMode, base: timerBase, startAt: timerStartAt, lesson: document.getElementById('timer-lesson-select').value })); } catch (e) {} }
+        function saveTimerState() { try { localStorage.setItem('yks_timer', JSON.stringify({ mode: currentTimerMode, brk: pomoBreak, base: timerBase, startAt: timerStartAt, lesson: document.getElementById('timer-lesson-select').value })); } catch (e) {} }
         function timerTick() {
             const e = Math.floor(timerElapsed());
             if (currentTimerMode === 'stopwatch') timerSeconds = e;
             else {
-                timerSeconds = Math.max(0, (currentTimerMode === 'pomodoro' ? 1500 : 3000) - e);
-                if (timerSeconds === 0 && timerRunning) { pauseTimer(); updateTimerDisplay(); beep(); alert('Süre doldu!'); return; }
+                timerSeconds = Math.max(0, (currentTimerMode === 'pomodoro' ? (pomoBreak ? 300 : 1500) : 3000) - e);
+                if (timerSeconds === 0 && timerRunning) { timerDone(); return; }
             }
             updateTimerDisplay();
         }
+        function timerDone() {
+            beep();
+            if (currentTimerMode === 'pomodoro' && !pomoBreak) {
+                const lesson = document.getElementById('timer-lesson-select').value, L = dayRec(today());
+                L.total += 25; L.lessons[lesson] = (L.lessons[lesson] || 0) + 25;
+                pauseTimer(); pomoBreak = true; timerBase = 0; timerStartAt = Date.now(); runLoop(); saveTimerState(); saveData();
+                document.getElementById('timer-status-text').innerText = 'Mola: 5 dakika dinlen';
+                toast('25 dk kaydedildi. 5 dakika mola başladı.'); timerTick(); return;
+            }
+            const wasBreak = pomoBreak; pauseTimer(); pomoBreak = false; timerBase = 0; timerStartAt = null; saveTimerState();
+            if (currentTimerMode === 'pomodoro') { timerSeconds = 1500; document.getElementById('timer-status-text').innerText = wasBreak ? 'Mola bitti. Yeni tur için Başlat' : '25 Dakika Pomodoro'; toast(wasBreak ? 'Mola bitti. Yeni tura hazır mısın?' : 'Süre doldu!'); }
+            else { toast('Süre doldu! Kaydetmeyi unutma.'); }
+            updateTimerDisplay();
+        }
+        async function wakeOn() { try { if (navigator.wakeLock && !wakeLock && document.visibilityState === 'visible') { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) { wakeLock = null; } }
+        function wakeOff() { try { if (wakeLock) wakeLock.release(); } catch (e) { } wakeLock = null; }
         function runLoop() {
             timerRunning = true; clearInterval(timerInterval);
             document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Çalışılıyor</span>'; lucide.createIcons();
-            timerInterval = setInterval(timerTick, 1000);
+            timerInterval = setInterval(timerTick, 1000); wakeOn();
         }
         function startTimer() { if (timerRunning) return; timerStartAt = Date.now(); runLoop(); saveTimerState(); timerTick(); }
         function pauseTimer() {
             if (timerRunning) { timerBase = timerElapsed(); timerStartAt = null; }
-            timerRunning = false; clearInterval(timerInterval);
+            timerRunning = false; clearInterval(timerInterval); wakeOff();
             document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Başlat</span>'; lucide.createIcons(); saveTimerState();
         }
         function resetTimer() { pauseTimer(); setTimerMode(currentTimerMode); }
         function restoreTimer() {
             try {
                 const t = JSON.parse(localStorage.getItem('yks_timer') || 'null'); if (!t || (!t.base && !t.startAt)) return;
-                setTimerMode(t.mode || 'stopwatch'); timerBase = t.base || 0; timerStartAt = t.startAt || null;
+                setTimerMode(t.mode || 'stopwatch'); pomoBreak = !!t.brk && t.mode === 'pomodoro'; if (pomoBreak) document.getElementById('timer-status-text').innerText = 'Mola: 5 dakika dinlen'; timerBase = t.base || 0; timerStartAt = t.startAt || null;
                 if (t.lesson) document.getElementById('timer-lesson-select').value = t.lesson;
                 if (timerStartAt) runLoop(); timerTick(); saveTimerState();
             } catch (e) {}
@@ -1682,7 +1744,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             L.total += m; L.lessons[lesson] = (L.lessons[lesson] || 0) + m;
             resetTimer(); saveData(); alert(`${m} dakika "${lesson}" dersine kaydedildi!`);
         }
-        document.addEventListener && document.addEventListener('visibilitychange', () => { if (!document.hidden && timerRunning) timerTick(); });
+        document.addEventListener && document.addEventListener('visibilitychange', () => { if (!document.hidden && timerRunning) { timerTick(); wakeOn(); } });
 
         // ===== Hafta yardımcıları, soru kaydı, zayıf konular =====
         function mondayOf(d) { return addDays(d, -((new Date(d + 'T12:00:00').getDay() + 6) % 7)); }
@@ -1835,7 +1897,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
         }
 
         window.onload = function() {
-            loadData();
+            loadData(); takeDailySnapshot();
             updateAllViews();
             renderSyncCard(); renderGHeader(); restoreTimer(); initPullToRefresh(); syncPull(); gPull();
             if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
