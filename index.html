@@ -1546,7 +1546,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
         const YT_API_KEY = 'AIzaSyAoCIwOEz8t9ZQMK1l9FRbIVnaOhcQBjHs';         // İstersen siteye kısıtlı YouTube anahtarını buraya yapıştır
         const IS_ADMIN = /[?&]admin/.test(location.search);
         const G_SCOPE = 'openid email https://www.googleapis.com/auth/drive.appdata';
-        let gTok = null, gExp = 0, gBusy = false, gTimer = null, gMsg = '', gState = 'ok', gVer = 0, gAgain = false, gLastTap = 0;
+        let gGest = 0, gWait = false, gTok = null, gExp = 0, gBusy = false, gTimer = null, gMsg = '', gState = 'ok', gVer = 0, gAgain = false, gLastTap = 0;
         const gcfg = () => { try { return JSON.parse(localStorage.getItem('yks_g') || 'null'); } catch (e) { return null; } };
         const gsave = c => localStorage.setItem('yks_g', JSON.stringify(c));
         const gClientId = () => GOOGLE_CLIENT_ID || localStorage.getItem('yks_gcid') || '';
@@ -1568,14 +1568,14 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                 const v = gVer, r = await gWrite('yks_kocum.json', f && f.id, JSON.stringify(syncPayload()));
                 const cc = gcfg() || c; cc.at = r.modifiedTime; cc.fileId = r.id; cc.dirty = gVer !== v; gsave(cc);
                 if (gVer !== v) gAgain = true; else setGMsg('Eşitlendi ' + hhmm());
-            } catch (e) { setGMsg(e.message === 'DRIVE_SCOPE_MISSING' ? 'Drive izni eksik. "Yeniden bağlan"a basıp Drive kutusunu işaretle.' : 'Eşitlenemedi: ' + e.message); }
+            } catch (e) { setGMsg(e.message === 'AUTH_WAIT' ? 'Eşitlemeyi sürdürmek için ekrana dokun' : e.message === 'DRIVE_SCOPE_MISSING' ? 'Drive izni eksik. "Yeniden bağlan"a basıp Drive kutusunu işaretle.' : 'Eşitlenemedi: ' + e.message); }
             gBusy = false; if (gAgain) { gAgain = false; setTimeout(() => gPush(), gState === 'err' ? 15000 : 50); }
         }
         // Sayfa açıkken 10 sn'de bir Drive'da değişiklik var mı diye bakar (yalnızca dosya zamanını sorar)
         let pollFails = 0;
         async function gPoll() {
             const c = gcfg();
-            if (!c || !c.on || !c.fileId || document.hidden || !navigator.onLine || gBusy || c.dirty) return;
+            if (!c || !c.on || !c.fileId || document.hidden || !navigator.onLine || gBusy || c.dirty || !(gTok && Date.now() < gExp - 60000 || (localStorage.getItem('yks_gt') || '').length)) return;
             const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== 'checkbox';
             if (typing) return;
             try {
@@ -1593,7 +1593,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                 let f = c.fileId ? await gMeta(c.fileId) : null; if (!f) f = await gFind('yks_kocum.json'); if (!f) return gPush(true);
                 if (!c.at || !sameT(f.modifiedTime, c.at)) syncApply(JSON.parse(await gRead(f.id)));
                 const cc = gcfg() || c; cc.at = f.modifiedTime; cc.fileId = f.id; gsave(cc); setGMsg('Eşitlendi ' + hhmm()); gFetchImages();
-            } catch (e) { setGMsg('Eşitlenemedi: ' + e.message); }
+            } catch (e) { setGMsg(e.message === 'AUTH_WAIT' ? 'Eşitlemeyi sürdürmek için ekrana dokun' : 'Eşitlenemedi: ' + e.message); }
         }
 
         function gLoadLib() {
@@ -1604,17 +1604,20 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             });
         }
         async function gToken(prompt) {
+            if (!gTok) { try { const o = JSON.parse(localStorage.getItem('yks_gt') || 'null'); if (o && o.t && o.e > Date.now() + 60000 && gcfg() && gcfg().on) { gTok = o.t; gExp = o.e; } } catch (e) { } }
             if (gTok && Date.now() < gExp - 60000) return gTok;
+            // Yenileme penceresi (popup) yalnızca kullanıcı ekrana dokunduğunda açılsın; yüklenirken kendiliğinden açılmasın
+            if (prompt === '' && Date.now() - gGest > 2500) { gWait = true; throw new Error('AUTH_WAIT'); }
             await gLoadLib(); const cid = gClientId(); if (!cid) throw new Error('Google Client ID tanımlı değil');
             return new Promise((res, rej) => {
-                google.accounts.oauth2.initTokenClient({ client_id: cid, scope: G_SCOPE,
-                    callback: r => { if (r.error) return rej(new Error(r.error)); if (r.scope && !r.scope.includes('drive.appdata')) return rej(new Error('DRIVE_SCOPE_MISSING')); gTok = r.access_token; gExp = Date.now() + (r.expires_in || 3600) * 1000; res(gTok); },
+                google.accounts.oauth2.initTokenClient({ client_id: cid, scope: G_SCOPE, hint: (gcfg() && gcfg().email) || undefined,
+                    callback: r => { if (r.error) return rej(new Error(r.error)); if (r.scope && !r.scope.includes('drive.appdata')) return rej(new Error('DRIVE_SCOPE_MISSING')); gTok = r.access_token; gExp = Date.now() + (r.expires_in || 3600) * 1000; gWait = false; try { localStorage.setItem('yks_gt', JSON.stringify({ t: gTok, e: gExp })); } catch (e) { } res(gTok); },
                     error_callback: e => rej(new Error(e.type === 'popup_failed_to_open' || e.type === 'popup_closed' ? 'Oturum yenilenemedi, "Yeniden bağlan"a bas' : (e.type || 'hata'))) }).requestAccessToken({ prompt });
             });
         }
         async function gFetch(url, opt = {}, retry = true) {
             const t = await gToken(''); const r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + t } });
-            if (r.status === 401 && retry) { gTok = null; return gFetch(url, opt, false); }
+            if (r.status === 401 && retry) { gTok = null; try { localStorage.removeItem('yks_gt'); } catch (e) { } return gFetch(url, opt, false); }
             if (!r.ok) { const j = await r.json().catch(() => null), m = (j && j.error && j.error.message) || 'HTTP ' + r.status; if (/insufficient.*scope/i.test(m)) { gTok = null; throw new Error('DRIVE_SCOPE_MISSING'); } throw new Error(m); }
             return r;
         }
@@ -1647,7 +1650,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             renderSyncCard(true);
         }
         async function gReconnect() { try { await gToken('select_account'); await gPull(); } catch (e) { setGMsg('Bağlanılamadı: ' + e.message); } }
-        function gDisconnect() { if (confirm('Google eşitlemesi kapatılsın mı? Bu cihazdaki kayıtlar ve Drive\'daki yedek silinmez.')) { localStorage.removeItem('yks_g'); gTok = null; setGMsg(''); renderSyncCard(true); } }
+        function gDisconnect() { if (confirm('Google eşitlemesi kapatılsın mı? Bu cihazdaki kayıtlar ve Drive\'daki yedek silinmez.')) { localStorage.removeItem('yks_g'); localStorage.removeItem('yks_gt'); gTok = null; setGMsg(''); renderSyncCard(true); } }
         function gSaveCid() { const v = document.getElementById('g-cid').value.trim(); if (v) { localStorage.setItem('yks_gcid', v); renderSyncCard(true); } }
 
         function renderGHeader() {
@@ -1933,7 +1936,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
             if (document.addEventListener) {
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncPull(); gPull(); } else { const c = gcfg(); if (c && c.on && c.dirty) { clearTimeout(gTimer); gPush(); } } });
-                document.addEventListener('pointerdown', () => { const c = gcfg(); if (c && c.on && c.dirty && gState === 'err' && !gBusy && Date.now() - gLastTap > 5000) { gLastTap = Date.now(); gTok = null; gPush(); } }, { passive: true });
+                document.addEventListener('pointerdown', () => { gGest = Date.now(); const cw = gcfg(); if (gWait && cw && cw.on && !gBusy) { gWait = false; cw.dirty ? gPush() : gPull(); } const c = gcfg(); if (c && c.on && c.dirty && gState === 'err' && !gBusy && Date.now() - gLastTap > 5000) { gLastTap = Date.now(); gTok = null; gPush(); } }, { passive: true });
                 window.addEventListener && window.addEventListener('pagehide', () => { const c = gcfg(); if (c && c.on && c.dirty) gPush(); });
                 window.addEventListener && window.addEventListener('online', () => { syncPull(); gPull(); });
             }
