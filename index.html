@@ -1571,6 +1571,21 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             } catch (e) { setGMsg(e.message === 'DRIVE_SCOPE_MISSING' ? 'Drive izni eksik. "Yeniden bağlan"a basıp Drive kutusunu işaretle.' : 'Eşitlenemedi: ' + e.message); }
             gBusy = false; if (gAgain) { gAgain = false; setTimeout(() => gPush(), gState === 'err' ? 15000 : 50); }
         }
+        // Sayfa açıkken 10 sn'de bir Drive'da değişiklik var mı diye bakar (yalnızca dosya zamanını sorar)
+        let pollFails = 0;
+        async function gPoll() {
+            const c = gcfg();
+            if (!c || !c.on || !c.fileId || document.hidden || !navigator.onLine || gBusy || c.dirty) return;
+            const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== 'checkbox';
+            if (typing) return;
+            try {
+                const f = await gMeta(c.fileId);
+                if (!f) { pollFails++; return; }
+                pollFails = 0;
+                if (c.at && !sameT(f.modifiedTime, c.at)) await gPull();
+            } catch (e) { pollFails++; }
+        }
+        function gPollLoop() { setTimeout(async () => { await gPoll(); gPollLoop(); }, pollFails >= 3 ? 60000 : 10000); }
         async function gPull() {
             const c = gcfg(); if (!c || !c.on || gBusy) return;
             if (c.dirty) { clearTimeout(gTimer); return gPush(); }
@@ -1914,7 +1929,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
         window.onload = function() {
             loadData(); takeDailySnapshot();
             updateAllViews();
-            renderSyncCard(); renderGHeader(); restoreTimer(); initPullToRefresh(); syncPull(); gPull();
+            renderSyncCard(); renderGHeader(); restoreTimer(); initPullToRefresh(); syncPull(); gPull(); gPollLoop();
             if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
             if (document.addEventListener) {
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncPull(); gPull(); } else { const c = gcfg(); if (c && c.on && c.dirty) { clearTimeout(gTimer); gPush(); } } });
