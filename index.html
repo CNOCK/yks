@@ -27,6 +27,12 @@
         }
     </script>
     <style>
+        @keyframes pulseSoft { 0%,100% { opacity: 1 } 50% { opacity: .72 } }
+        .animate-pulse-soft { animation: pulseSoft 2s ease-in-out infinite; }
+        input[type=checkbox] { transition: transform .15s ease; }
+        input[type=checkbox]:active { transform: scale(1.35); }
+        @media (max-width: 767px) { .rounded-3xl { border-radius: 1.5rem; } }
+        @media (prefers-reduced-motion: reduce) { .animate-pulse-soft { animation: none; } }
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
@@ -82,25 +88,19 @@
     <main class="flex-1 overflow-y-auto pb-24 md:pb-6">
         
         <!-- SEKME 1: BUGÜN -->
-        <section id="tab-today" class="tab-content max-w-7xl mx-auto p-4 md:p-6 space-y-6">
+        <section id="tab-today" class="tab-content max-w-6xl mx-auto p-4 md:p-6 space-y-6">
             
-            <!-- Hassas Yüzde Hedef Kartı (%80.42 formatı) -->
-            <div class="bg-gradient-to-r from-indigo-600 via-indigo-700 to-violet-800 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden">
-                <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative z-10">
-                    <div>
-                        <span class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-semibold tracking-wider uppercase mb-2">YKS Genel İlerleme</span>
-                        <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight" id="main-percentage-title">Genel ilerleme</h2>
-                        <p id="hero-sub" class="text-indigo-100 text-sm mt-1">Konu ve videolara göre hesaplanır.</p>
+            <!-- Genel ilerleme (kompakt) -->
+            <div class="bg-gradient-to-r from-indigo-600 via-indigo-700 to-violet-800 rounded-3xl px-5 py-4 md:px-7 md:py-5 text-white shadow-lg relative overflow-hidden">
+                <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+                <div class="flex items-center gap-4 relative z-10">
+                    <div class="relative w-16 h-16 shrink-0">
+                        <svg viewBox="0 0 36 36" class="w-16 h-16 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="3.5"/><circle id="hero-ring" cx="18" cy="18" r="15.5" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="97.4" style="transition:stroke-dashoffset .8s ease"/></svg>
+                        <div class="absolute inset-0 flex items-center justify-center font-extrabold text-sm" id="header-circle-pct">0%</div>
                     </div>
-                    <div class="flex items-center space-x-4 bg-black/20 backdrop-blur-md px-6 py-4 rounded-2xl border border-white/10 shrink-0">
-                        <div class="text-right">
-                            <div class="text-xs text-indigo-100">Tamamlanan</div>
-                            <div class="text-2xl md:text-3xl font-black" id="header-percent-val">%80.42</div>
-                        </div>
-                        <div class="w-14 h-14 rounded-full border-4 border-white/20 border-t-white flex items-center justify-center font-bold text-sm" id="header-circle-pct">
-                            80%
-                        </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-baseline gap-2 flex-wrap"><h2 class="text-base md:text-lg font-bold" id="main-percentage-title">Genel ilerleme</h2><span class="text-2xl md:text-3xl font-black leading-none" id="header-percent-val">%0</span></div>
+                        <p id="hero-sub" class="text-indigo-100 text-xs md:text-sm mt-1 leading-snug">Konu ve videolara göre hesaplanır.</p>
                     </div>
                 </div>
             </div>
@@ -109,7 +109,7 @@
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
                 
                 <!-- SOL ALAN (%50): O Günün Planı -->
-                <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div class="order-2 lg:order-1 bg-white dark:bg-slate-900 rounded-3xl p-5 md:p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between mb-4">
                             <div class="flex items-center space-x-2.5">
@@ -142,16 +142,16 @@
                 </div>
 
                 <!-- SAĞ ALAN (%50): Çalışma Süresi & Pomodoro -->
-                <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div id="timer-card" class="order-1 lg:order-2 bg-white dark:bg-slate-900 rounded-3xl p-5 md:p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between transition-all duration-500">
                     <div>
                         <div class="flex items-center justify-between mb-4">
                             <div class="flex items-center space-x-2.5">
                                 <div class="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-950 text-violet-600 dark:text-violet-400 flex items-center justify-center font-bold">
                                     <i data-lucide="timer" class="w-5 h-5"></i>
                                 </div>
-                                <h3 class="font-bold text-lg">Çalışma Süresi & Pomodoro</h3>
+                                <h3 class="font-bold text-lg leading-tight">Çalışma Süresi<span class="hidden sm:inline"> & Pomodoro</span></h3>
                             </div>
-                            <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl text-xs font-semibold">
+                            <div class="flex shrink-0 whitespace-nowrap bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl text-xs font-semibold">
                                 <button onclick="setTimerMode('stopwatch')" id="btn-mode-stopwatch" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-700 shadow-sm transition font-bold">Kronometre</button>
                                 <button onclick="setTimerMode('pomodoro')" id="btn-mode-pomodoro" class="px-3 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 transition font-bold">25 dk</button>
                                 <button onclick="setTimerMode('deep')" id="btn-mode-deep" class="px-3 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 transition font-bold">50 dk</button>
@@ -183,18 +183,18 @@
                         </div>
 
                         <!-- Sayaç Butonları -->
-                        <div class="flex gap-2">
-                            <button onclick="startTimer()" id="timer-start-btn" class="flex-1 py-3 bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold rounded-2xl transition shadow-sm flex items-center justify-center space-x-1.5 active:scale-95">
+                        <div class="flex gap-1.5 sm:gap-2">
+                            <button onclick="startTimer()" id="timer-start-btn" class="flex-1 min-w-0 whitespace-nowrap py-3 bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold rounded-2xl transition shadow-sm flex items-center justify-center space-x-1.5 active:scale-95">
                                 <i data-lucide="play" class="w-4 h-4"></i>
                                 <span>Başlat</span>
                             </button>
-                            <button onclick="pauseTimer()" class="px-4 py-3 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 text-sm font-bold rounded-2xl transition active:scale-95 shadow-xs">
+                            <button onclick="pauseTimer()" class="shrink-0 px-3 sm:px-4 py-3 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 text-sm font-bold rounded-2xl transition active:scale-95 shadow-xs">
                                 Durdur
                             </button>
-                            <button onclick="resetTimer()" class="px-4 py-3 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 text-sm font-bold rounded-2xl transition active:scale-95 shadow-xs">
+                            <button onclick="resetTimer()" class="shrink-0 px-3 sm:px-4 py-3 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 text-sm font-bold rounded-2xl transition active:scale-95 shadow-xs">
                                 Sıfırla
                             </button>
-                            <button onclick="saveTimerLog()" class="flex items-center gap-1.5 px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-2xl transition active:scale-95 shadow-xs" title="Süreyi Kaydet">
+                            <button onclick="saveTimerLog()" class="shrink-0 flex items-center gap-1.5 px-3 sm:px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-2xl transition active:scale-95 shadow-xs" title="Süreyi Kaydet">
                                 <i data-lucide="save" class="w-4 h-4"></i><span>Kaydet</span>
                             </button>
                         </div>
@@ -211,7 +211,7 @@
         </section>
 
         <!-- SEKME 2: KAMPLAR & PLAYLISTLER -->
-        <section id="tab-camps" class="tab-content max-w-7xl mx-auto p-4 md:p-6 space-y-6 hidden">
+        <section id="tab-camps" class="tab-content max-w-6xl mx-auto p-4 md:p-6 space-y-6 hidden">
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div>
                     <h2 class="text-xl font-bold">YouTube Kampları & Oynatma Listeleri</h2>
@@ -227,7 +227,7 @@
         </section>
 
         <!-- SEKME 3: HAFTALIK PROGRAM -->
-        <section id="tab-weekly" class="tab-content max-w-7xl mx-auto p-4 md:p-6 space-y-6 hidden">
+        <section id="tab-weekly" class="tab-content max-w-6xl mx-auto p-4 md:p-6 space-y-6 hidden">
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div>
                     <h2 class="text-xl font-bold">Haftalık Çalışma Programı</h2>
@@ -245,15 +245,19 @@
             </div>
 
             <div id="weekly-empty" class="hidden p-5 rounded-3xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><p class="text-sm font-semibold text-slate-800 dark:text-slate-200">Programın boş. Eksik konularına göre bir hafta otomatik doldurulabilir, istersen sonra elle düzenlersin.</p><button onclick="autoFillAIPlan()" class="px-4 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-2xl active:scale-95 shrink-0">Haftamı oluştur</button></div>
+            <div id="weekly-chips" class="md:hidden flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1"></div>
             <div id="weekly-days-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
         </section>
 
         <!-- SEKME 4: YKS KONU TAKİP -->
-        <section id="tab-curriculum" class="tab-content max-w-7xl mx-auto p-4 md:p-6 space-y-6 hidden">
-            <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h2 class="text-xl font-bold">YKS Konu Takip (Müfredat)</h2>
-                    <p class="text-sm text-slate-600 dark:text-slate-400">TYT ve AYT tüm ders konuları. Bitirdikçe tikle, genel yüzden anında güncellensin.</p>
+        <section id="tab-curriculum" class="tab-content max-w-6xl mx-auto p-4 md:p-6 space-y-6 hidden">
+            <div class="bg-white dark:bg-slate-900 p-4 md:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-bold">Konu Takip</h2>
+                        <p class="hidden sm:block text-sm text-slate-600 dark:text-slate-400">Bitirdikçe tikle, genel ilerleme anında güncellensin.</p>
+                    </div>
+                    <button onclick="addLesson()" aria-label="Ders ekle" class="shrink-0 px-3.5 py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold active:scale-95 flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i><span class="hidden sm:inline">Ders Ekle</span></button>
                 </div>
                 <div id="cur-seg" class="flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800"></div>
                 <select id="curriculum-filter" onchange="renderCurriculum()" class="hidden">
@@ -261,20 +265,21 @@
                     <option value="TYT">Sadece TYT</option>
                     <option value="AYT">Sadece AYT</option>
                 </select>
-                <button onclick="addLesson()" class="px-4 py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold active:scale-95">+ Ders Ekle</button>
-                <input id="topic-search" type="search" oninput="renderCurriculum();lucide.createIcons()" placeholder="Konu ara..." class="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border-none rounded-2xl text-xs font-bold shadow-xs w-full sm:w-44">
-                <select id="topic-filter" onchange="renderCurriculum()" class="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border-none rounded-2xl text-xs font-bold shadow-xs">
-                    <option value="all">Tüm Konular</option><option value="bitmeyen">Bitmeyenler</option><option value="zor">Zorlandıklarım</option><option value="tekrar">Tekrar Lazım</option>
-                </select>
+                <div class="flex gap-2">
+                    <input id="topic-search" type="search" oninput="renderCurriculum();lucide.createIcons()" placeholder="Konu ara..." class="flex-1 min-w-0 px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border-none rounded-2xl text-xs font-bold shadow-xs">
+                    <select id="topic-filter" onchange="renderCurriculum()" class="shrink-0 px-3 py-2.5 bg-slate-100 dark:bg-slate-800 border-none rounded-2xl text-xs font-bold shadow-xs">
+                        <option value="all">Tüm Konular</option><option value="bitmeyen">Bitmeyenler</option><option value="zor">Zorlandıklarım</option><option value="tekrar">Tekrar Lazım</option>
+                    </select>
+                </div>
             </div>
 
             <div id="curriculum-container" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
         </section>
 
-        <div id="analysis-bar" class="hidden max-w-7xl mx-auto px-4 md:px-6 pt-4"></div>
-        <section id="tab-exams" class="tab-content max-w-7xl mx-auto p-4 md:p-6 space-y-6 hidden"></section>
-        <section id="tab-wrong" class="tab-content max-w-7xl mx-auto p-4 md:p-6 space-y-6 hidden"></section>
-        <section id="tab-calendar" class="tab-content max-w-7xl mx-auto p-4 md:p-6 space-y-6 hidden"></section>
+        <div id="analysis-bar" class="hidden max-w-6xl mx-auto px-4 md:px-6 pt-4"></div>
+        <section id="tab-exams" class="tab-content max-w-6xl mx-auto p-4 md:p-6 space-y-6 hidden"></section>
+        <section id="tab-wrong" class="tab-content max-w-6xl mx-auto p-4 md:p-6 space-y-6 hidden"></section>
+        <section id="tab-calendar" class="tab-content max-w-6xl mx-auto p-4 md:p-6 space-y-6 hidden"></section>
 
 
 
@@ -597,9 +602,10 @@
             const tot = tv + tp.length, done = cv + td, pct = tot > 0 ? done / tot * 100 : 0;
             document.getElementById('header-percent-val').innerText = `%${pct.toFixed(1)}`;
             document.getElementById('header-circle-pct').innerText = `${Math.round(pct)}%`;
-            document.getElementById('main-percentage-title').innerText = tot ? `Genel ilerleme %${pct.toFixed(1)}` : 'Hadi başlayalım';
+            document.getElementById('main-percentage-title').innerText = tot ? 'Genel ilerleme' : 'Hadi başlayalım';
+            const ring = document.getElementById('hero-ring'); if (ring) ring.style.strokeDashoffset = 97.4 * (1 - pct / 100);
             document.getElementById('hero-sub').innerText = tot
-                ? `${td} / ${tp.length} konu ve ${cv} / ${tv} video tamamlandı. Konu ve video birlikte hesaplanır.`
+                ? `${td} / ${tp.length} konu${tv ? ` ve ${cv} / ${tv} video` : ''} tamamlandı`
                 : 'Konu sekmesinden bitirdiğin konuları tikle ya da Kamplar sekmesine bir playlist ekle.';
         }
 
@@ -691,9 +697,10 @@
                             <span>İlerleme: %${pct}</span>
                             <span>${compV} / ${totalV} Video</span>
                         </div>
-                        <div class="max-h-40 overflow-y-auto pr-1 space-y-1 bg-slate-50 dark:bg-slate-950/40 p-3 rounded-2xl border border-slate-100 dark:border-slate-800">
-                            ${videosHtml}
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800">
+                            ${nextUnwatched ? `<div class="text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Sıradaki video</div><div class="text-sm font-semibold text-slate-900 dark:text-slate-100 line-clamp-2 break-words">${nextUnwatched.vid ? `<a href="https://www.youtube.com/watch?v=${nextUnwatched.vid}${camp.pl ? '&list=' + camp.pl : ''}" target="_blank" rel="noopener" class="hover:underline">${esc(nextUnwatched.title)}</a>` : esc(nextUnwatched.title)}</div>` : '<div class="text-sm font-bold text-emerald-700 dark:text-emerald-400">Hepsi izlendi. Tebrikler!</div>'}
                         </div>
+
                     </div>
                     <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex gap-2">
                         <button onclick="openCampPreview('${camp.id}')" class="px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs rounded-2xl transition active:scale-95 flex items-center gap-1"><i data-lucide="list-video" class="w-3.5 h-3.5"></i>Önizle</button>
@@ -715,12 +722,15 @@
         function renderWeeklyProgram() {
             const container = document.getElementById('weekly-days-grid');
             container.innerHTML = ''; const we = document.getElementById('weekly-empty'); if (we) we.classList.toggle('hidden', Object.values(appData.weekly).some(a => a.length));
-            const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+            const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'], todayName = days[(new Date().getDay() + 6) % 7];
+            if (!weekSel) weekSel = todayName;
+            const chips = document.getElementById('weekly-chips');
+            if (chips) chips.innerHTML = days.map(d => { const n = (appData.weekly[d] || []).length, on = d === weekSel; return `<button onclick="weekSel='${d}';renderWeeklyProgram();lucide.createIcons()" class="shrink-0 px-3.5 py-2 rounded-2xl text-xs font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'}">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][days.indexOf(d)]}${d === todayName ? ' •' : ''}${n ? ` <span class="${on ? 'text-indigo-100' : 'text-indigo-700 dark:text-indigo-300'}">${n}</span>` : ''}</button>`; }).join('');
 
             days.forEach(day => {
                 const tasks = appData.weekly[day] || [];
                 const div = document.createElement('div');
-                div.className = "bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between h-[340px]";
+                div.className = `${day === weekSel ? 'flex' : 'hidden md:flex'} bg-white dark:bg-slate-900 rounded-3xl p-5 border ${day === todayName ? 'border-indigo-300 dark:border-indigo-700 ring-1 ring-indigo-200 dark:ring-indigo-900' : 'border-slate-200 dark:border-slate-800'} shadow-sm flex-col justify-between md:h-[340px] min-h-[220px]`;
                 
                 let tasksHtml = tasks.map((t, idx) => `
                     <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none">
@@ -739,7 +749,7 @@
                             <span class="text-[11px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full font-bold">${tasks.length} Görev</span>
                         </div>
                         <div class="max-h-48 overflow-y-auto pr-1 space-y-1 bg-slate-50 dark:bg-slate-950/40 p-3 rounded-2xl border border-slate-100 dark:border-slate-800">
-                            ${tasksHtml.length ? tasksHtml : '<div class="text-center py-6 text-[11px] text-slate-500 dark:text-slate-400">Plan yok</div>'}
+                            ${tasksHtml.length ? tasksHtml : '<div class="text-center py-6 text-xs text-slate-600 dark:text-slate-400 font-medium"><i data-lucide="calendar-plus" class="w-5 h-5 mx-auto mb-1.5 opacity-60"></i>Bu güne henüz görev eklemedin</div>'}
                         </div>
                     </div>
                     <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -848,7 +858,7 @@
         let timerInterval = null;
         let timerSeconds = 0;
         let timerRunning = false, timerBase = 0, timerStartAt = null;
-        let currentTimerMode = 'stopwatch', pomoBreak = false, wakeLock = null;
+        let weekSel = null, currentTimerMode = 'stopwatch', pomoBreak = false, wakeLock = null;
 
         function setTimerMode(mode) {
             currentTimerMode = mode;
@@ -969,7 +979,7 @@
             const goal = st.dailyGoal || 240, tm = dayLog(today()).total, qNow = dayLog(today()).q || 0, qWeek = week.reduce((a, d) => a + (dayLog(d).q || 0), 0), hit = week.filter(d => dayLog(d).total >= goal).length;
             const dist = {}; week.forEach(d => { const o = dayLog(d).lessons || {}; Object.keys(o).forEach(k => dist[k] = (dist[k] || 0) + o[k]); });
             const dk = Object.keys(dist).sort((a, b) => dist[b] - dist[a]), dmx = Math.max(1, ...dk.map(k => dist[k]));
-            const lessonDist = dk.length ? `<div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2"><div class="text-xs font-bold text-slate-800 dark:text-slate-200">Derslere göre (son 7 gün)</div>${dk.map(k => `<div class="flex items-center gap-2 text-xs"><span class="w-24 shrink-0 font-semibold text-slate-700 dark:text-slate-300 truncate">${esc(k)}</span><div class="flex-1 h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-indigo-500" style="width:${dist[k] / dmx * 100}%"></div></div><span class="w-14 text-right font-bold text-slate-800 dark:text-slate-200">${dist[k] >= 60 ? (dist[k] / 60).toFixed(1) + ' sa' : dist[k] + ' dk'}</span></div>`).join('')}</div>` : '';
+            const lessonDist = dk.length ? `<div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2"><div class="text-xs font-bold text-slate-800 dark:text-slate-200">Derslere göre (son 7 gün)</div>${dk.map(k => `<div class="flex items-center gap-2 text-xs"><span class="w-24 shrink-0 font-semibold text-slate-700 dark:text-slate-300 truncate flex items-center gap-1.5"><i class="w-2 h-2 rounded-full shrink-0" style="background:${getLessonTheme(k).accent}"></i>${esc(k)}</span><div class="flex-1 h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${dist[k] / dmx * 100}%;background:${getLessonTheme(k).accent}"></div></div><span class="w-14 text-right font-bold text-slate-800 dark:text-slate-200">${dist[k] >= 60 ? (dist[k] / 60).toFixed(1) + ' sa' : dist[k] + ' dk'}</span></div>`).join('')}</div>` : '';
             const goalCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Günlük Hedef</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Son 7 günde ${hit} gün tuttu</span></div><div class="flex justify-between text-sm font-bold text-slate-900 dark:text-slate-100"><span>${tm} dk / ${goal} dk</span><span class="${tm >= goal ? 'text-emerald-700 dark:text-emerald-300' : 'text-indigo-700 dark:text-indigo-300'}">%${Math.min(100, Math.round(tm / goal * 100))}</span></div><div class="h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="${tm >= goal ? 'bg-emerald-600' : 'bg-indigo-600'} h-full transition-all" style="width:${Math.min(100, tm / goal * 100)}%"></div></div>${chips(today(), 'study')}<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">Hedef (dk)<input type="number" min="30" step="30" value="${goal}" onchange="appData.settings.dailyGoal=Math.max(30,+this.value||240);saveData()" class="${INP} !w-24"></label></div>`;
             const q0 = appData.curriculum[0], qCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Çözülen Soru</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Bugün ${qNow} · 7 gün ${qWeek}</span></div>
                 <select id="q-lesson" onchange="qTopics()" class="${INP} font-bold">${appData.curriculum.map(c => `<option>${esc(c.lesson)}</option>`).join('')}</select>
@@ -1629,7 +1639,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             const b = document.getElementById('g-header-btn'); if (!b) return; const g = gcfg();
             b.style.display = '';
             const G = '<svg viewBox="0 0 48 48" class="w-4 h-4"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
-            b.innerHTML = (!gClientId() && !(g && g.on)) ? `<i data-lucide="shield-check" class="w-4 h-4"></i><span class="whitespace-nowrap">Yedek</span>` : g && g.on ? `${G}<span class="hidden sm:inline max-w-[140px] truncate">${esc(g.email || 'Bağlı')}</span><span id="g-dot" class="${dotCls()}">●</span>` : `${G}<span class="whitespace-nowrap"><span class="sm:hidden">Giriş</span><span class="hidden sm:inline">Google ile devam et</span></span>`;
+            b.innerHTML = (!gClientId() && !(g && g.on)) ? `<i data-lucide="shield-check" class="w-4 h-4"></i><span class="whitespace-nowrap">Yedek</span>` : g && g.on ? `<span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">${esc(((g.email || '?')[0] || '?').toUpperCase())}</span><span class="hidden sm:inline max-w-[140px] truncate">${esc(g.email || 'Bağlı')}</span><span id="g-dot" class="${dotCls()}">●</span>` : `${G}<span class="whitespace-nowrap"><span class="sm:hidden">Giriş</span><span class="hidden sm:inline">Google ile devam et</span></span>`;
             if (window.lucide) lucide.createIcons(); b.title = g && g.on ? 'Eşitleme açık. Ayrıntı için tıkla.' : 'Giriş yap, kayıtların Drive\'ında yedeklensin';
         }
         function renderSyncCard(open) {
@@ -1701,6 +1711,11 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             }
             updateTimerDisplay();
         }
+        function timerCardState(on) {
+            const c = document.getElementById('timer-card'); if (!c) return;
+            ['ring-2', 'ring-violet-400', 'dark:ring-violet-500', 'shadow-lg', 'shadow-violet-200', 'dark:shadow-none'].forEach(k => c.classList.toggle(k, !!on));
+            const d = document.getElementById('timer-display'); if (d) d.classList.toggle('animate-pulse-soft', !!on);
+        }
         function timerDone() {
             beep();
             if (currentTimerMode === 'pomodoro' && !pomoBreak) {
@@ -1719,13 +1734,13 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
         function wakeOff() { try { if (wakeLock) wakeLock.release(); } catch (e) { } wakeLock = null; }
         function runLoop() {
             timerRunning = true; clearInterval(timerInterval);
-            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Çalışılıyor</span>'; lucide.createIcons();
-            timerInterval = setInterval(timerTick, 1000); wakeOn();
+            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Sürüyor</span>'; lucide.createIcons();
+            timerInterval = setInterval(timerTick, 1000); wakeOn(); timerCardState(true);
         }
         function startTimer() { if (timerRunning) return; timerStartAt = Date.now(); runLoop(); saveTimerState(); timerTick(); }
         function pauseTimer() {
             if (timerRunning) { timerBase = timerElapsed(); timerStartAt = null; }
-            timerRunning = false; clearInterval(timerInterval); wakeOff();
+            timerRunning = false; clearInterval(timerInterval); wakeOff(); timerCardState(false);
             document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Başlat</span>'; lucide.createIcons(); saveTimerState();
         }
         function resetTimer() { pauseTimer(); setTimerMode(currentTimerMode); }
