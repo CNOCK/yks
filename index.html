@@ -28,6 +28,9 @@
     </script>
     <style>
         @keyframes pulseSoft { 0%,100% { opacity: 1 } 50% { opacity: .72 } }
+        .today-glow { border-color: #818cf8 !important; box-shadow: 0 0 0 1px rgba(129,140,248,.7), 0 0 26px rgba(99,102,241,.38); animation: glowPulse 3s ease-in-out infinite; }
+        @keyframes glowPulse { 0%,100% { box-shadow: 0 0 0 1px rgba(129,140,248,.6), 0 0 18px rgba(99,102,241,.28) } 50% { box-shadow: 0 0 0 1px rgba(129,140,248,.95), 0 0 34px rgba(99,102,241,.52) } }
+        @media (prefers-reduced-motion: reduce) { .today-glow { animation: none; } }
         .animate-pulse-soft { animation: pulseSoft 2s ease-in-out infinite; }
         input[type=checkbox] { transition: transform .15s ease; }
         input[type=checkbox]:active { transform: scale(1.35); }
@@ -315,6 +318,21 @@
     </nav>
 
     <!-- Kamp Ekleme Modalı -->
+    <div id="day-editor" class="hidden fixed inset-0 z-[60] bg-black/50 flex items-end md:items-center justify-center" onclick="if(event.target===this)closeDayEditor()">
+        <div class="bg-white dark:bg-slate-900 w-full md:max-w-2xl max-h-[92vh] rounded-t-3xl md:rounded-3xl flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
+                <h3 class="text-lg font-bold" id="de-title">Gün düzenle</h3>
+                <button onclick="closeDayEditor()" aria-label="Kapat" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 active:scale-95"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="de-days" class="flex gap-1.5 overflow-x-auto px-5 pb-2"></div>
+            <div class="overflow-y-auto px-5 pb-6 space-y-4" id="de-body">
+                <div><div class="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Bu günün planı</div><div id="de-plan" class="space-y-1 bg-slate-50 dark:bg-slate-950/40 p-3 rounded-2xl border border-slate-100 dark:border-slate-800 max-h-48 overflow-y-auto"></div></div>
+                <div class="flex gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" id="de-tabs"></div>
+                <div id="de-tab"></div>
+            </div>
+        </div>
+    </div>
+
     <div id="add-camp-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
             <div class="flex justify-between items-center">
@@ -730,13 +748,13 @@
             days.forEach(day => {
                 const tasks = appData.weekly[day] || [];
                 const div = document.createElement('div');
-                div.className = `${day === weekSel ? 'flex' : 'hidden md:flex'} bg-white dark:bg-slate-900 rounded-3xl p-5 border ${day === todayName ? 'border-indigo-300 dark:border-indigo-700 ring-1 ring-indigo-200 dark:ring-indigo-900' : 'border-slate-200 dark:border-slate-800'} shadow-sm flex-col justify-between md:h-[340px] min-h-[220px]`;
+                div.className = `${day === weekSel ? 'flex' : 'hidden md:flex'} bg-white dark:bg-slate-900 rounded-3xl p-5 border ${day === todayName ? 'today-glow border-indigo-400' : 'border-slate-200 dark:border-slate-800'} shadow-sm flex-col justify-between md:h-[340px] min-h-[220px]`;
                 
                 let tasksHtml = tasks.map((t, idx) => `
                     <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none">
                         <div class="flex items-center space-x-2 overflow-hidden">
                             <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${day}', ${idx})" class="w-3.5 h-3.5 text-indigo-600 rounded cursor-pointer">
-                            <span class="${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} truncate">${t.title}</span>
+                            <span class="${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} truncate">${esc(t.title)}</span>
                         </div>
                         <button onclick="deleteWeeklyTask('${day}', ${idx})" class="text-slate-500 dark:text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button>
                     </div>
@@ -745,7 +763,7 @@
                 div.innerHTML = `
                     <div>
                         <div class="flex justify-between items-center mb-3">
-                            <h3 class="font-bold text-sm text-indigo-600 dark:text-indigo-400">${day}</h3>
+                            <h3 class="font-bold text-sm text-indigo-600 dark:text-indigo-400 flex items-center gap-2">${day}${day === todayName ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-600 text-white font-bold">Bugün</span>' : ''}</h3>
                             <span class="text-[11px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full font-bold">${tasks.length} Görev</span>
                         </div>
                         <div class="max-h-48 overflow-y-auto pr-1 space-y-1 bg-slate-50 dark:bg-slate-950/40 p-3 rounded-2xl border border-slate-100 dark:border-slate-800">
@@ -753,8 +771,8 @@
                         </div>
                     </div>
                     <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <button onclick="addWeeklyTaskPrompt('${day}')" class="w-full py-2 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-600 dark:text-indigo-400 font-bold text-xs rounded-2xl transition flex items-center justify-center space-x-1 active:scale-95">
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Plan Ekle</span>
+                        <button onclick="openDayEditor('${day}')" class="w-full py-2.5 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 font-bold text-xs rounded-2xl transition flex items-center justify-center space-x-1.5 active:scale-95">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Düzenle</span>
                         </button>
                     </div>
                 `;
@@ -763,14 +781,103 @@
         }
 
         function toggleWeeklyTask(day, index) {
-            appData.weekly[day][index].completed = !appData.weekly[day][index].completed;
-            saveData();
+            const t = appData.weekly[day][index]; t.completed = !t.completed;
+            if (t.kind === 'solve' && t.n) {
+                const L = dayRec(today()); L.ql = L.ql || {};
+                if (t.completed && !t.counted) { L.q = (L.q || 0) + t.n; L.ql[t.lesson] = (L.ql[t.lesson] || 0) + t.n; t.counted = today(); toast(t.n + ' soru bugünkü sayına eklendi.'); }
+                else if (!t.completed && t.counted) { const R = dayRec(t.counted); R.ql = R.ql || {}; R.q = Math.max(0, (R.q || 0) - t.n); R.ql[t.lesson] = Math.max(0, (R.ql[t.lesson] || 0) - t.n); t.counted = null; }
+            }
+            saveData(); if (typeof dayEd !== 'undefined' && dayEd.day === day && !document.getElementById('day-editor').classList.contains('hidden')) renderDayPlan();
         }
 
         function deleteWeeklyTask(day, index) {
             const s0 = JSON.stringify(appData); appData.weekly[day].splice(index, 1);
             saveData(); toastUndo('Görev silindi.', s0);
         }
+
+
+        // ===== Gün düzenleme penceresi =====
+        const SOLVE = {
+            TYT: {
+                'TYT Türkçe': ['Dil Bilgisi', 'Paragraf', 'Karışık'],
+                'TYT Matematik': ['Temel Kavramlar', 'Sayılar ve Bölünebilme', 'EBOB - EKOK', 'Rasyonel Sayılar', 'Denklemler ve Eşitsizlikler', 'Mutlak Değer', 'Üslü ve Köklü Sayılar', 'Oran - Orantı', 'Problemler', 'Kümeler', 'Fonksiyonlar', 'Polinomlar', 'Permütasyon - Kombinasyon - Olasılık', 'Tablo ve Grafikler', 'Karışık'],
+                'TYT Geometri': ['Açılar ve Üçgenler', 'Çokgenler ve Dörtgenler', 'Çember ve Daire', 'Analitik Geometri', 'Katı Cisimler', 'Karışık'],
+                'TYT Fizik': ['Fizik Bilimine Giriş', 'Madde ve Özellikleri', 'Hareket ve Kuvvet', 'İş, Güç ve Enerji', 'Isı ve Sıcaklık', 'Elektrostatik', 'Elektrik Akımı', 'Manyetizma', 'Basınç ve Kaldırma Kuvveti', 'Dalgalar', 'Optik', 'Karışık'],
+                'TYT Kimya': ['Kimya Bilimi', 'Atom ve Periyodik Sistem', 'Kimyasal Türler Arası Etkileşimler', 'Maddenin Halleri', 'Kimyasal Hesaplamalar', 'Karışımlar', 'Asit - Baz - Tuz', 'Kimya Her Yerde', 'Karışık'],
+                'TYT Biyoloji': ['Canlıların Ortak Özellikleri', 'Hücre', 'Hücre Bölünmeleri', 'Kalıtım', 'Ekosistem', 'Canlıların Sınıflandırılması', 'Karışık']
+            },
+            AYT: {
+                'AYT Matematik': ['Fonksiyonlar', 'Polinomlar', 'İkinci Dereceden Denklemler', 'Parabol', 'Trigonometri', 'Logaritma', 'Diziler', 'Limit ve Süreklilik', 'Türev', 'İntegral', 'Permütasyon - Kombinasyon - Olasılık', 'Karışık'],
+                'AYT Geometri': ['Doğrunun Analitiği', 'Çemberin Analitiği', 'Dönüşüm Geometrisi', 'Katı Cisimler', 'Karışık'],
+                'AYT Fizik': ['Vektörler', 'Bağıl Hareket', 'Newton\'un Hareket Yasaları', 'İş, Güç ve Enerji', 'İtme ve Momentum', 'Tork ve Denge', 'Elektrik ve Manyetizma', 'Çembersel Hareket', 'Basit Harmonik Hareket', 'Dalga Mekaniği', 'Atom Fiziği ve Modern Fizik', 'Karışık'],
+                'AYT Kimya': ['Modern Atom Teorisi', 'Gazlar', 'Çözeltiler', 'Kimyasal Tepkimelerde Enerji', 'Kimyasal Tepkimelerde Hız', 'Kimyasal Denge', 'Asit - Baz Dengeleri', 'Elektrokimya', 'Organik Kimya', 'Karışık'],
+                'AYT Biyoloji': ['Sinir Sistemi', 'Endokrin Sistem', 'Duyu Organları', 'Destek ve Hareket', 'Sindirim ve Dolaşım', 'Solunum ve Boşaltım', 'Üreme ve Gelişim', 'Genden Proteine', 'Canlılık ve Enerji', 'Bitki Biyolojisi', 'Komünite ve Popülasyon', 'Karışık']
+            }
+        };
+        const DAYS7 = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+        const dayEd = { day: null, tab: 'video', camp: null, q: '', exam: 'TYT', lesson: '', topic: '', n: '' };
+        function openDayEditor(day) {
+            dayEd.day = day; weekSel = day; dayEd.camp = null; dayEd.q = '';
+            document.getElementById('day-editor').classList.remove('hidden'); document.body.style.overflow = 'hidden'; renderDayEditor();
+        }
+        function closeDayEditor() { document.getElementById('day-editor').classList.add('hidden'); document.body.style.overflow = ''; renderWeeklyProgram(); lucide.createIcons(); }
+        function deDay(d) { dayEd.day = d; weekSel = d; renderDayEditor(); }
+        function deTab(t) { dayEd.tab = t; renderDayEditor(); }
+        function renderDayEditor() {
+            const d = dayEd.day, todayName = DAYS7[(new Date().getDay() + 6) % 7];
+            document.getElementById('de-title').innerText = d + ' günü' + (d === todayName ? ' (bugün)' : '');
+            document.getElementById('de-days').innerHTML = DAYS7.map((x, i) => `<button onclick="deDay('${x}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold ${x === d ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][i]}${x === todayName ? ' •' : ''}</button>`).join('');
+            document.getElementById('de-tabs').innerHTML = [['video', 'Playlistten video'], ['solve', 'Soru çözümü'], ['free', 'Serbest görev']].map(([k, l]) => `<button onclick="deTab('${k}')" class="flex-1 py-2 rounded-xl ${dayEd.tab === k ? 'bg-white dark:bg-slate-900 shadow-sm text-indigo-700 dark:text-indigo-300' : 'text-slate-700 dark:text-slate-300'}">${l}</button>`).join('');
+            renderDayPlan(); renderDayTab(); lucide.createIcons();
+        }
+        function renderDayPlan() {
+            const d = dayEd.day, tasks = appData.weekly[d] || [], el = document.getElementById('de-plan');
+            el.innerHTML = tasks.length ? tasks.map((t, i) => `<div class="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none"><label class="flex items-center gap-2 min-w-0 flex-1"><input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${d}', ${i})" class="w-4 h-4 shrink-0 rounded"><span class="${t.completed ? 'line-through text-slate-500' : 'text-slate-900 dark:text-slate-100 font-medium'} truncate">${esc(t.title)}</span></label><button onclick="deDel(${i})" aria-label="Sil" class="shrink-0 p-1 text-slate-500 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>`).join('') : '<div class="text-center text-xs text-slate-600 dark:text-slate-400 py-3">Bu gün için henüz bir şey yok. Aşağıdan ekle.</div>';
+            lucide.createIcons();
+        }
+        function deDel(i) { deleteWeeklyTask(dayEd.day, i); renderDayPlan(); }
+        function deAddTask(o) { appData.weekly[dayEd.day].push({ id: 'w_' + Date.now() + Math.random().toString(36).slice(2, 5), completed: false, ...o }); saveData(); renderDayPlan(); }
+        function renderDayTab() {
+            const el = document.getElementById('de-tab'), INPc = 'w-full px-3 py-2.5 bg-slate-100 dark:bg-slate-800 border-none rounded-xl text-sm font-semibold';
+            if (dayEd.tab === 'video') {
+                el.innerHTML = appData.camps.length ? `<div class="space-y-2"><div class="text-xs font-bold text-slate-700 dark:text-slate-300">Playlistlerin</div>
+                    <div class="flex flex-wrap gap-1.5">${appData.camps.map(c => `<button onclick="deCamp('${c.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold max-w-full truncate ${dayEd.camp === c.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${esc(c.title)} <span class="opacity-70">${c.videos.filter(v => v.completed).length}/${c.videos.length}</span></button>`).join('')}</div>
+                    ${dayEd.camp ? `<input id="de-q" type="search" value="${esc(dayEd.q)}" oninput="dayEd.q=this.value;renderDayVideos()" placeholder="Video ara..." class="${INPc}"><div id="de-vlist" class="space-y-1 max-h-56 overflow-y-auto"></div>` : '<p class="text-xs text-slate-600 dark:text-slate-400">Bir playlist seç, videolarından istediğini bu güne ekle.</p>'}</div>`
+                    : '<p class="text-sm text-slate-700 dark:text-slate-300">Henüz playlist eklemedin. Kamplar sekmesinden bir playlist ekleyince videoları buradan seçebilirsin.</p>';
+                renderDayVideos();
+            } else if (dayEd.tab === 'solve') {
+                const ex = dayEd.exam, ls = Object.keys(SOLVE[ex]); if (!ls.includes(dayEd.lesson)) { dayEd.lesson = ls[0]; dayEd.topic = ''; }
+                const tp = SOLVE[ex][dayEd.lesson]; if (!tp.includes(dayEd.topic)) dayEd.topic = tp[0];
+                el.innerHTML = `<div class="space-y-2.5">
+                    <div class="flex gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">${['TYT', 'AYT'].map(k => `<button onclick="dayEd.exam='${k}';renderDayTab()" class="flex-1 py-2 rounded-xl ${ex === k ? 'bg-white dark:bg-slate-900 shadow-sm text-indigo-700 dark:text-indigo-300' : 'text-slate-700 dark:text-slate-300'}">${k}</button>`).join('')}</div>
+                    <select onchange="dayEd.lesson=this.value;dayEd.topic='';renderDayTab()" class="${INPc}">${ls.map(l => `<option value="${esc(l)}" ${l === dayEd.lesson ? 'selected' : ''}>${esc(l.replace(/^(TYT|AYT) /, ''))}</option>`).join('')}</select>
+                    <select onchange="dayEd.topic=this.value" class="${INPc}">${tp.map(t => `<option ${t === dayEd.topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+                    <div class="flex gap-2"><input id="de-n" type="number" inputmode="numeric" min="1" value="${esc(dayEd.n)}" oninput="dayEd.n=this.value" placeholder="Kaç soru?" class="${INPc} flex-1">${[20, 40, 60].map(n => `<button onclick="dayEd.n=${n};document.getElementById('de-n').value=${n}" class="px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">${n}</button>`).join('')}</div>
+                    <button onclick="deAddSolve()" class="${BTN} w-full">Soru çözümünü ekle</button>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-400">Görevi tamamlayınca bu soru sayısı o günün çözdüğün soru sayısına eklenir.</p></div>`;
+            } else {
+                el.innerHTML = `<div class="flex gap-2"><input id="de-free" placeholder="Örn: Fizik tekrar, kitap okuma" onkeydown="if(event.key==='Enter')deAddFree()" class="${INPc} flex-1"><button onclick="deAddFree()" class="${BTN}">Ekle</button></div>`;
+            }
+        }
+        function deCamp(id) { dayEd.camp = dayEd.camp === id ? null : id; dayEd.q = ''; renderDayTab(); lucide.createIcons(); }
+        function renderDayVideos() {
+            const el = document.getElementById('de-vlist'); if (!el) return;
+            const c = appData.camps.find(x => x.id === dayEd.camp); if (!c) return;
+            const q = (dayEd.q || '').toLocaleLowerCase('tr'), inDay = new Set((appData.weekly[dayEd.day] || []).map(t => t.title));
+            const vs = c.videos.filter(v => !q || v.title.toLocaleLowerCase('tr').includes(q)).sort((a, b) => (a.completed ? 1 : 0) - (b.completed ? 1 : 0));
+            el.innerHTML = vs.length ? vs.map(v => `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs"><span class="min-w-0 flex-1 truncate ${v.completed ? 'text-slate-500 line-through' : 'text-slate-900 dark:text-slate-100 font-medium'}">${esc(v.title)}</span>${inDay.has(v.title) ? '<span class="shrink-0 text-emerald-700 dark:text-emerald-400 font-bold">Eklendi</span>' : `<button onclick="deAddVideo('${c.id}','${v.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold active:scale-95">Ekle</button>`}</div>`).join('') : '<div class="text-xs text-slate-600 dark:text-slate-400 py-3 text-center">Eşleşen video yok.</div>';
+        }
+        function deAddVideo(cid, vid) {
+            const v = appData.camps.find(c => c.id === cid)?.videos.find(x => x.id === vid); if (!v) return;
+            deAddTask({ title: v.title, kind: 'video', cid, vid }); renderDayVideos();
+        }
+        function deAddSolve() {
+            const n = parseInt(dayEd.n, 10); if (!n || n < 1) { toast('Kaç soru çözeceğini yaz.'); return; }
+            deAddTask({ title: `${dayEd.lesson} · ${dayEd.topic} · ${n} soru`, kind: 'solve', lesson: dayEd.lesson, topic: dayEd.topic, n });
+            toast('Soru çözümü eklendi.');
+        }
+        function deAddFree() { const i = document.getElementById('de-free'), v = i && i.value.trim(); if (!v) return; deAddTask({ title: v }); i.value = ''; }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('day-editor').classList.contains('hidden')) closeDayEditor(); });
 
         function addWeeklyTaskPrompt(day) {
             const val = prompt(`${day} için eklenecek ders veya video adı:`);
