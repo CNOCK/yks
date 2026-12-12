@@ -31,6 +31,11 @@
         .today-glow { border-color: #818cf8 !important; box-shadow: 0 0 0 1px rgba(129,140,248,.7), 0 0 26px rgba(99,102,241,.38); animation: glowPulse 3s ease-in-out infinite; }
         @keyframes glowPulse { 0%,100% { box-shadow: 0 0 0 1px rgba(129,140,248,.6), 0 0 18px rgba(99,102,241,.28) } 50% { box-shadow: 0 0 0 1px rgba(129,140,248,.95), 0 0 34px rgba(99,102,241,.52) } }
         @media (prefers-reduced-motion: reduce) { .today-glow { animation: none; } }
+        @keyframes taskPop { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16,185,129,.55); background-color: rgba(16,185,129,.18) } 35% { transform: scale(1.025); box-shadow: 0 0 0 10px rgba(16,185,129,0) } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16,185,129,0) } }
+        @keyframes boxPop { 0% { transform: scale(1) } 40% { transform: scale(1.6) rotate(-8deg) } 100% { transform: scale(1) } }
+        .task-pop { animation: taskPop .65s ease-out; }
+        .task-pop input[type=checkbox] { animation: boxPop .5s ease-out; }
+        @media (prefers-reduced-motion: reduce) { .task-pop, .task-pop input[type=checkbox] { animation: none; } }
         .animate-pulse-soft { animation: pulseSoft 2s ease-in-out infinite; }
         input[type=checkbox] { transition: transform .15s ease; }
         input[type=checkbox]:active { transform: scale(1.35); }
@@ -644,18 +649,26 @@
             (appData.weekly[day] || []).forEach((t, idx) => { if (!titles.has(t.title)) a.push({ t, src: 'weekly', day, idx }); });
             return a;
         }
-        function taskLink(t) {
+        function videoOf(t) {
             let c, v;
             if (t.cid && t.vid) { c = appData.camps.find(x => x.id === t.cid); v = c && c.videos.find(x => x.id === t.vid); }
-            if (!v) for (const k of appData.camps) { const f = k.videos.find(x => x.title === t.title && x.vid); if (f) { c = k; v = f; break; } }
-            return v && v.vid ? `https://www.youtube.com/watch?v=${v.vid}${c.pl ? '&list=' + c.pl : ''}` : null;
+            if (!v) for (const k of appData.camps) { const f = k.videos.find(x => x.title === t.title); if (f) { c = k; v = f; break; } }
+            return v ? { camp: c, v } : null;
+        }
+        function taskLink(t) { const f = videoOf(t); return f && f.v.vid ? `https://www.youtube.com/watch?v=${f.v.vid}${f.camp.pl ? '&list=' + f.camp.pl : ''}` : null; }
+        let popKey = null;
+        function afterTaskToggle(t) {
+            // Video görevi: playlistteki videoyu da aynı duruma getir (konu tiki ve tekrarlar da oradan gelir)
+            const f = videoOf(t);
+            if (t.completed) { popKey = t.id || t.title; setTimeout(() => { popKey = null; }, 900); }
+            if (f && f.v.completed !== t.completed) toggleCampVideo(f.camp.id, f.v.id);
         }
         function todayRowHtml(it, compact) {
             const t = it.t, link = taskLink(t), w = it.src === 'weekly';
             const tg = w ? `toggleWeeklyTask('${it.day}', ${it.idx})` : `toggleTodayTask('${t.id}')`, dl = w ? `deleteWeeklyTask('${it.day}', ${it.idx})` : `deleteTodayTask('${t.id}')`;
             const cls = `${compact ? 'text-xs' : 'text-sm'} truncate ${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'font-semibold'}`;
             const title = link ? `<a href="${link}" target="_blank" rel="noopener" class="${cls} ${t.completed ? '' : 'text-indigo-700 dark:text-indigo-300'} hover:underline flex items-center gap-1 min-w-0"><span class="truncate">${esc(t.title)}</span><i data-lucide="external-link" class="w-3 h-3 shrink-0 opacity-70"></i></a>` : `<span class="${cls}">${esc(t.title)}</span>`;
-            return `<div class="flex items-center justify-between gap-2 ${compact ? 'px-2.5 py-2 rounded-xl' : 'p-3.5 rounded-2xl'} border transition ${t.completed ? 'bg-slate-50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800 opacity-60' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800'}">
+            return `<div class="${popKey && popKey === (t.id || t.title) ? 'task-pop ' : ''}flex items-center justify-between gap-2 ${compact ? 'px-2.5 py-2 rounded-xl' : 'p-3.5 rounded-2xl'} border transition ${t.completed ? 'bg-slate-50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800 opacity-60' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800'}">
                 <div class="flex items-center gap-3 min-w-0">
                     <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="${tg}" class="w-4 h-4 shrink-0 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer">
                     ${t.late && !t.completed ? '<span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">Gecikmiş</span>' : ''}${title}
@@ -812,7 +825,9 @@
         }
 
         function toggleWeeklyTask(day, index) {
-            const t = appData.weekly[day][index]; t.completed = !t.completed; t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
+            const t = appData.weekly[day][index]; t.completed = !t.completed;
+            if (!videoOf(t)) t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
+            afterTaskToggle(t);
             if (t.kind === 'solve' && t.n) {
                 const L = dayRec(today()); L.ql = L.ql || {};
                 if (t.completed && !t.counted) { L.q = (L.q || 0) + t.n; L.ql[t.lesson] = (L.ql[t.lesson] || 0) + t.n; t.counted = today(); toast(t.n + ' soru bugünkü sayına eklendi.'); }
@@ -1280,6 +1295,9 @@
             const camp = appData.camps.find(c => c.id === campId), v = camp && camp.videos.find(x => x.id === videoId); if (!v) return;
             v.completed = !v.completed;
             v.completed ? logAct('video', `${camp.title}: ${v.title}`) : unlogAct('video', `${camp.title}: ${v.title}`);
+            const linked = t => { const f = videoOf(t); return f && f.v === v; };
+            appData.todayTasks.forEach(t => { if (linked(t)) t.completed = v.completed; });
+            Object.values(appData.weekly).forEach(a => a.forEach(t => { if (t.kind !== 'solve' && linked(t)) t.completed = v.completed; }));
             if (v.completed) {
                 const n = x => x.toLocaleLowerCase('tr').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(), vt = n(v.title);
                 const ls = appData.curriculum.filter(c => c.category === camp.type), pref = ls.filter(c => n(camp.title).includes(n(c.lesson).replace(/^(tyt|ayt) /, '')));
@@ -1372,7 +1390,9 @@
         function unlogAct(type, text) { const a = appData.activity || []; for (let i = a.length - 1; i >= 0; i--) if (a[i].d === today() && a[i].type === type && a[i].text === text) { a.splice(i, 1); break; } }
         function toggleTodayTask(id) {
             const t = appData.todayTasks.find(x => x.id === id); if (!t) return;
-            t.completed = !t.completed; t.completed ? logAct('task', t.title) : unlogAct('task', t.title); saveData();
+            t.completed = !t.completed;
+            if (!videoOf(t)) t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
+            afterTaskToggle(t); saveData();
         }
         function sendVideoToToday(cid, vid) {
             const v = appData.camps.find(c => c.id === cid)?.videos.find(x => x.id === vid); if (!v) return;
