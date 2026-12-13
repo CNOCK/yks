@@ -597,7 +597,7 @@
             if (!S.weekStart) S.weekStart = mon;
             else if (S.weekStart !== mon) {
                 let done = 0, total = 0;
-                Object.values(appData.weekly || {}).forEach(a => a.forEach(t => { total++; if (t.completed) done++; t.completed = false; }));
+                Object.keys(appData.weekly || {}).forEach(k => { appData.weekly[k].forEach(t => { total++; if (t.completed) done++; t.completed = false; t.doneOn = null; }); appData.weekly[k] = appData.weekly[k].filter(t => !t.fromToday); });
                 appData.weekHistory[S.weekStart] = { done, total }; S.weekStart = mon;
             }
             const L = appData.studyLogs || (appData.studyLogs = {});
@@ -832,7 +832,7 @@
                     <div class="${popKey && popKey === (t.id || t.title) ? 'task-pop rounded-lg ' : ''}flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none">
                         <div class="flex items-center space-x-2 overflow-hidden">
                             ${popKey && popKey === (t.id || t.title) ? `${[0,45,90,135,180,225,270,315].map(a => `<i class="spark" style="--a:${a}deg"></i>`).join('')}` : ''}<input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${day}', ${idx})" class="w-3.5 h-3.5 text-indigo-600 rounded cursor-pointer">
-                            <span class="${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} truncate">${esc(t.title)}</span>
+                            <span class="${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} truncate">${esc(t.title)}</span>${t.completed && t.doneOn && DAYS_TR[(new Date(t.doneOn + 'T12:00:00').getDay() + 6) % 7] !== day ? `<span class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">${DAYS_TR[(new Date(t.doneOn + 'T12:00:00').getDay() + 6) % 7].slice(0, 3)} yaptın</span>` : ''}
                         </div>
                         <button onclick="deleteWeeklyTask('${day}', ${idx})" class="text-slate-500 dark:text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button>
                     </div>
@@ -859,7 +859,8 @@
         }
 
         function toggleWeeklyTask(day, index) {
-            const t = appData.weekly[day][index]; t.completed = !t.completed;
+            const t = appData.weekly[day][index]; t.completed = !t.completed; t.doneOn = t.completed ? today() : null;
+            if (t.completed && day !== DAYS_TR[(new Date().getDay() + 6) % 7]) toast('Bugün (' + DAYS_TR[(new Date().getDay() + 6) % 7] + ') yapıldı olarak takvime yazıldı.');
             if (!videoOf(t)) t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
             afterTaskToggle(t);
             if (t.kind === 'solve' && t.n) {
@@ -1427,7 +1428,18 @@
             const t = appData.todayTasks.find(x => x.id === id); if (!t) return;
             t.completed = !t.completed;
             if (!videoOf(t)) t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
+            mirrorToWeekly(t);
             afterTaskToggle(t); saveData();
+            if (t.completed && t.late) toast('Gecikmiş görev bugüne (' + DAYS_TR[(new Date().getDay() + 6) % 7] + ') yazıldı.');
+        }
+        // Bugün planında yapılan görev, yapıldığı günün haftalık kartında da tikli görünür
+        function mirrorToWeekly(t) {
+            const day = DAYS_TR[(new Date().getDay() + 6) % 7], arr = appData.weekly[day] || (appData.weekly[day] = []);
+            const m = arr.find(x => x.title === t.title);
+            if (t.completed) {
+                if (m) { m.completed = true; m.doneOn = today(); }
+                else arr.push({ id: 'w_' + Date.now() + '_m', title: t.title, completed: true, fromToday: true, doneOn: today(), ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}) });
+            } else if (m) { if (m.fromToday) arr.splice(arr.indexOf(m), 1); else { m.completed = false; m.doneOn = null; } }
         }
         function sendVideoToToday(cid, vid) {
             const v = appData.camps.find(c => c.id === cid)?.videos.find(x => x.id === vid); if (!v) return;
