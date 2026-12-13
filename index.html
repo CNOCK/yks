@@ -148,10 +148,12 @@
 
                         <!-- Liste -->
                         <div id="today-tasks-container" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+                        <div id="today-plan-time" class="mt-3 text-xs font-semibold text-slate-700 dark:text-slate-300"></div>
                     </div>
 
                     <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
                         <span id="today-completed-count">0 / 0 tamamlandı</span>
+                        <button id="today-hide-btn" onclick="toggleHideDone()" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold active:scale-95">Bitenleri gizle</button>
                         <span id="today-completion-pct" class="text-indigo-600 dark:text-indigo-400 font-bold">%0 bitti</span>
                     </div>
                 </div>
@@ -214,6 +216,7 @@
 
                     <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs text-slate-600 dark:text-slate-400 font-medium">
                         <span>Toplam: <strong class="text-violet-600 dark:text-violet-400 font-bold" id="total-today-study">0 dk</strong></span>
+                        <button onclick="openFocus()" class="px-3 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-300 font-bold flex items-center gap-1.5 active:scale-95"><i data-lucide="maximize" class="w-3.5 h-3.5"></i>Odak modu</button>
                         <span id="study-lesson-summary">Ders kaydı yok</span>
                     </div>
                 </div>
@@ -655,7 +658,7 @@
         }
         function streakHtml() {
             const { s, best, todayHit } = streakInfo();
-            return `<div class="text-xs font-bold mt-0.5 flex items-center gap-1 ${s > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-400'}"><i data-lucide="flame" class="w-3.5 h-3.5"></i>${s > 0 ? s + ' gün seri' : 'Seri için bugün hedefe ulaş'}${s > 0 && !todayHit ? ' · bugün bitirirsen ' + (s + 1) : ''}${best > s ? ' · en iyi ' + best : ''}</div>`;
+            return `<div class="text-xs font-bold mt-0.5 flex items-center gap-1 ${s > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-400'}"><i data-lucide="flame" class="w-3.5 h-3.5"></i>${s > 0 ? s + ' gün hedef serisi' : 'Hedef serisi için bugün hedefe ulaş'}${s > 0 && !todayHit ? ' · bugün bitirirsen ' + (s + 1) : ''}${best > s ? ' · en iyi ' + best : ''}</div>`;
         }
         function winSound() { if (!soundOn()) return; try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; _ac = _ac || new A(); if (_ac.state === 'suspended') _ac.resume(); const t0 = _ac.currentTime; [523, 659, 784, 1046].forEach((f, i) => { const o = _ac.createOscillator(), g = _ac.createGain(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(_ac.destination); const t = t0 + i * 0.11; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.start(t); o.stop(t + 0.4); }); } catch (e) { } }
         function celebrate() {
@@ -675,7 +678,7 @@
                 const d = addDays(ws, i); if (d < S.lastOpen || d >= td) return;
                 (appData.weekly[dn] || []).forEach(t => {
                     if (t.completed || t.fromToday || t.carried || have.has(t.title)) return; t.carried = true; have.add(t.title); n++;
-                    appData.todayTasks.push({ id: 'c_' + t.id, title: t.title, completed: false, late: true, srcW: t.id, ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}) });
+                    appData.todayTasks.push({ id: 'c_' + t.id, title: t.title, completed: false, late: true, srcW: t.id, ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}), ...(t.n ? { n: t.n, lesson: t.lesson, topic: t.topic } : {}) });
                 });
             });
             if (n) setTimeout(() => toast(n + ' yapılmamış haftalık görev bugüne "Gecikmiş" olarak taşındı.'), 1500);
@@ -683,6 +686,117 @@
         function checkDayChange() { const S = appData.settings; if (S && S.lastOpen && S.lastOpen !== today()) { mergeMissingLessons(); saveData(); } }
         setInterval(checkDayChange, 30000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDayChange(); });
+
+        // ===== Süre özeti, sınav planı, denge, değerlendirme, rozetler, odak modu =====
+        function taskSec(t) {
+            const f = videoOf(t); if (f && f.v.dur > 0) return f.v.dur;
+            if (t.kind === 'solve' && t.n) return t.n * 90;
+            const m = (t.title || '').match(/(\d+)\s*soru/i); return m ? +m[1] * 90 : 0;
+        }
+        function renderPlanTime(items) {
+            const el = document.getElementById('today-plan-time'); if (!el) return;
+            const ps = items.reduce((a, i) => a + taskSec(i.t), 0), pd = items.filter(i => i.t.completed).reduce((a, i) => a + taskSec(i.t), 0), goal = (appData.settings.dailyGoal || 240) * 60;
+            if (!ps) { el.innerHTML = ''; return; }
+            const warn = ps < goal * 0.5 ? 'Plan hedefinin yarısından az, istersen görev ekle.' : ps > goal * 1.3 ? 'Plan hedefini aşıyor, hepsine yetişmeyebilir.' : '';
+            el.innerHTML = `Süresi belli görevler: <b>${fmtHM(ps)}</b> · bitti <b>${fmtHM(pd)}</b> · günlük hedef ${fmtHM(goal)}${warn ? `<div class="mt-1 text-amber-700 dark:text-amber-300">${warn}</div>` : ''}<div class="mt-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-400">Soru çözümü soru başına 1,5 dk sayılır; süresi olmayan görevler dahil değil.</div>`;
+        }
+        function hideDone() { return localStorage.getItem('yks_hidedone') === '1'; }
+        function toggleHideDone() { localStorage.setItem('yks_hidedone', hideDone() ? '0' : '1'); renderTodayTasks(); }
+
+        function setExamBuf(v) { appData.settings.examBuf = Math.max(0, Math.min(300, parseInt(v, 10) || 0)); saveData(); }
+        function examPlanHtml() {
+            if (!appData.camps.length) return '';
+            const S = appData.settings, buf = S.examBuf == null ? 70 : +S.examBuf, days = Math.ceil((new Date(S.tyt + 'T09:00:00') - new Date()) / 864e5), eff = days - buf;
+            const avg = allVidAvg(); let rem = 0, unk = 0; appData.camps.forEach(c => c.videos.forEach(v => { if (!v.completed) { if (v.dur > 0) rem += v.dur; else { unk++; rem += avg; } } }));
+            const pace = videoPace(), paceMin = pace ? pace.sec / 60 : 0;
+            const inp = `<label class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">Deneme dönemi<input type="number" min="0" max="300" value="${buf}" onchange="setExamBuf(this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-center font-bold">gün</label>`;
+            let body;
+            if (!unk && rem <= 0) body = `<div class="text-sm font-bold text-emerald-700 dark:text-emerald-300">Tüm videoları bitirdin. Kalan zamanı soru çözümü ve denemelere ayır.</div>`;
+            else if (days <= 0) body = `<div class="text-sm font-semibold">Sınav günü geldi, başarılar!</div>`;
+            else if (eff <= 0) body = `<div class="text-sm font-semibold text-slate-800 dark:text-slate-200">Deneme dönemindesin (son ${buf} gün). Kalan ${fmtHM(rem)} video için denemelerin arasında kısa bloklar ayır.</div>`;
+            else {
+                const need = rem / 60 / eff, ratio = paceMin > 0 ? need / paceMin : null;
+                const st = ratio == null ? ['Hızın henüz ölçülemedi', 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200'] : ratio <= 1 ? ['Yetişirsin', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'] : ratio <= 1.5 ? ['Biraz hızlanmalısın', 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300'] : ['Geride kalıyorsun', 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'];
+                const mx = Math.max(need, paceMin, 1), nm = x => Math.round(x) >= 60 ? fmtHM(x * 60) : Math.round(x) + ' dk';
+                body = `<div class="flex items-center justify-between gap-2 flex-wrap"><div class="text-2xl font-black text-slate-900 dark:text-slate-100">Günde ${nm(need)} video izle</div><span class="px-2.5 py-1 rounded-full text-xs font-bold ${st[1]}">${st[0]}</span></div>
+                <div class="text-xs font-medium text-slate-700 dark:text-slate-300 mt-1">Sınava ${days} gün var. Son ${buf} gün deneme çözeceğin için videolara <b>${eff} gün</b> kaldı. Kalan video: ${fmtHM(rem)}${unk ? ` (${unk} videonun süresi ortalama alındı)` : ''}.</div>
+                <div class="mt-3 space-y-2 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <div><div class="flex justify-between"><span>Gereken (günlük)</span><span>${nm(need)}</span></div><div class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mt-1"><div class="h-full bg-indigo-600" style="width:${need / mx * 100}%"></div></div></div>
+                    <div><div class="flex justify-between"><span>Şu anki hızın (${pace ? (pace.by === 'video' ? 'son 7 gün video' : 'son 7 gün çalışma ortalaması') : 'veri yok'})</span><span>${paceMin ? nm(paceMin) : '-'}</span></div><div class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mt-1"><div class="h-full ${ratio != null && ratio > 1.5 ? 'bg-rose-500' : ratio != null && ratio > 1 ? 'bg-amber-500' : 'bg-emerald-500'}" style="width:${paceMin / mx * 100}%"></div></div></div>
+                </div>`;
+            }
+            return `<div class="${CARD} space-y-2"><div class="flex items-center justify-between gap-2 flex-wrap"><h3 class="font-bold text-lg">Sınava yetişir miyim?</h3>${inp}</div>${body}</div>`;
+        }
+
+        function daysBetween(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5); }
+        function addLessonTask(k) { const title = `${k}: 30 dk konu çalışması`; if (!appData.todayTasks.some(t => t.title === title)) { appData.todayTasks.push({ id: 'tl_' + Date.now(), title, completed: false }); saveData(); toast('Bugünkü plana eklendi.'); } }
+        function balanceHtml() {
+            const days = appData.studyLogs.days || {}, last = {};
+            Object.keys(days).forEach(d => Object.keys(days[d].lessons || {}).forEach(k => { if (days[d].lessons[k] > 0 && (!last[k] || d > last[k])) last[k] = d; }));
+            const ks = Object.keys(last); if (!ks.length) return '';
+            const gone = ks.map(k => ({ k, gap: daysBetween(last[k], today()) })).filter(x => x.gap >= 3).sort((a, b) => b.gap - a.gap).slice(0, 4);
+            return `<div class="${CARD} space-y-2"><h3 class="font-bold text-lg">Ders Dengesi</h3>${gone.length ? gone.map(x => `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-xs"><span class="font-semibold text-slate-900 dark:text-slate-100 min-w-0 break-words flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${getLessonTheme(x.k).accent}"></i>${esc(x.k)} <span class="text-amber-900 dark:text-amber-300">${x.gap} gündür dokunmadın</span></span><button onclick="addLessonTask('${esc(x.k).replace(/'/g, "\\'")}')" class="shrink-0 px-2.5 py-1 bg-amber-600 text-white rounded-lg font-bold">Plana ekle</button></div>`).join('') : '<div class="text-xs text-emerald-700 dark:text-emerald-300 font-semibold py-4 text-center">Çalıştığın tüm derslere son 3 günde dokundun, denge iyi.</div>'}</div>`;
+        }
+        function lessonVidHtml() {
+            if (!appData.camps.length) return ''; const avg = allVidAvg(), g = {};
+            appData.camps.forEach(c => { const k = lessonOfCamp(c), o = g[k] || (g[k] = { dw: 0, tw: 0, n: 0, d: 0 }); c.videos.forEach(v => { const w = v.dur > 0 ? v.dur : (avg || 1); o.tw += w; o.n++; if (v.completed) { o.dw += w; o.d++; } }); });
+            const rows = Object.keys(g).map(k => ({ k, ...g[k], pct: g[k].tw ? g[k].dw / g[k].tw * 100 : 0 })).sort((a, b) => a.pct - b.pct);
+            return `<div class="${CARD} space-y-2.5"><h3 class="font-bold text-lg">Derse Göre Video İlerlemesi</h3>${rows.map(r => `<div class="text-xs"><div class="flex justify-between font-semibold text-slate-800 dark:text-slate-200"><span class="flex items-center gap-1.5 min-w-0"><i class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${getLessonTheme(r.k).accent}"></i><span class="truncate">${esc(r.k)}</span></span><span class="shrink-0">%${Math.round(r.pct)} · ${r.d}/${r.n}</span></div><div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mt-1"><div class="h-full" style="width:${r.pct}%;background:${getLessonTheme(r.k).accent}"></div></div></div>`).join('')}</div>`;
+        }
+        function weekReviewHtml() {
+            const dow = (new Date().getDay() + 6) % 7; if (dow !== 6 && dow !== 0) return '';
+            const goal = appData.settings.dailyGoal || 240, mon = dow === 6 ? mondayOf(today()) : addDays(mondayOf(today()), -7), ds = [...Array(7)].map((_, i) => addDays(mon, i)), pds = ds.map(d => addDays(d, -7));
+            const sum = (a, f) => a.reduce((x, d) => x + f(dayLog(d)), 0), tot = sum(ds, L => L.total), prev = sum(pds, L => L.total), hit = ds.filter(d => dayLog(d).total >= goal).length, q = sum(ds, L => L.q || 0);
+            const ever = new Set(); Object.values(appData.studyLogs.days || {}).forEach(x => Object.keys(x.lessons || {}).forEach(k => ever.add(k)));
+            const per = {}; ds.forEach(d => Object.keys(dayLog(d).lessons || {}).forEach(k => per[k] = (per[k] || 0) + dayLog(d).lessons[k]));
+            const arr = [...ever].map(k => [k, per[k] || 0]).sort((a, b) => b[1] - a[1]), top = arr[0], low = arr.length > 1 ? arr[arr.length - 1] : null;
+            if (!tot) return '';
+            const adv = [hit >= 5 ? 'Harika bir hafta, düzenini koru.' : hit >= 3 ? `Hedefi ${hit} gün tutturdun. Tutmadığın günlere daha kısa ve net bir plan koymayı dene.` : (dow === 6 ? 'Bu hafta' : 'Geçen hafta') + ' hedefi tutturmakta zorlandın. Günlük hedefi geçici olarak düşürüp düzeni oturtmayı dene.'];
+            if (low && low[1] < tot * 0.08) adv.push(`${low[0]} derse çok az zaman ayırdın. Gelecek hafta ona yer aç.`);
+            if (!q) adv.push((dow === 6 ? 'Bu hafta' : 'Geçen hafta') + ' soru kaydı yok. Soru çözümü girmeyi unutma.');
+            const diff = tot - prev;
+            return `<div class="${CARD} space-y-2 border-indigo-300 dark:border-indigo-800"><h3 class="font-bold text-lg">Haftalık Değerlendirme <span class="text-xs font-medium text-slate-600 dark:text-slate-400">(${dow === 6 ? 'bu hafta' : 'geçen hafta'})</span></h3>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">${[['Çalışma', fmtHM(tot * 60)], ['Hedef tutan gün', hit + ' / 7'], ['Çözülen soru', q], ['Önceki hafta', (diff >= 0 ? '+' : '-') + fmtHM(Math.abs(diff) * 60)]].map(([l, v]) => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50"><div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">${l}</div><div class="text-sm font-black text-slate-900 dark:text-slate-100">${v}</div></div>`).join('')}</div>
+                ${top ? `<div class="text-xs font-medium text-slate-700 dark:text-slate-300">En çok: <b>${esc(top[0])}</b> (${fmtHM(top[1] * 60)})${low && low[0] !== top[0] ? ` · en az: <b>${esc(low[0])}</b> (${fmtHM(low[1] * 60)})` : ''}</div>` : ''}
+                <ul class="text-xs font-semibold text-slate-800 dark:text-slate-200 space-y-1 list-disc pl-4">${adv.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
+        }
+
+        const BADGES = [['first', 'İlk adım', 'İlk çalışma kaydı', 'min', 1], ['h10', '10 saat', 'Toplam 10 saat çalış', 'min', 600], ['h50', '50 saat', 'Toplam 50 saat çalış', 'min', 3000], ['h100', '100 saat', 'Toplam 100 saat çalış', 'min', 6000],
+            ['s3', '3 gün seri', 'Hedefi 3 gün üst üste tuttur', 'best', 3], ['s7', '7 gün seri', 'Hedefi 7 gün üst üste tuttur', 'best', 7], ['s30', '30 gün seri', 'Hedefi 30 gün üst üste tuttur', 'best', 30],
+            ['q100', '100 soru', 'Toplam 100 soru çöz', 'q', 100], ['q1k', '1000 soru', 'Toplam 1000 soru çöz', 'q', 1000], ['q5k', '5000 soru', 'Toplam 5000 soru çöz', 'q', 5000],
+            ['v10', '10 video', '10 video bitir', 'vids', 10], ['v50', '50 video', '50 video bitir', 'vids', 50], ['v200', '200 video', '200 video bitir', 'vids', 200],
+            ['t10', '10 konu', '10 konu bitir', 'tops', 10], ['t50', '50 konu', '50 konu bitir', 'tops', 50], ['e1', 'İlk deneme', 'İlk denemeni kaydet', 'ex', 1], ['e10', '10 deneme', '10 deneme kaydet', 'ex', 10]];
+        function badgeStats() {
+            let min = 0, q = 0, vids = 0; Object.values(appData.studyLogs.days || {}).forEach(x => { min += x.total || 0; q += x.q || 0; });
+            appData.camps.forEach(c => c.videos.forEach(v => { if (v.completed) vids++; }));
+            return { min, q, vids, tops: allTopics().filter(x => x.t.completed).length, ex: (appData.denemeler || []).length, best: streakInfo().best };
+        }
+        let badgeBusy = false;
+        function checkBadges() {
+            if (badgeBusy) return; const st = badgeStats(), ok = BADGES.filter(b => st[b[3]] >= b[4]).map(b => b[0]), S = appData.settings;
+            if (!S.badges) { S.badges = ok; badgeBusy = true; saveData(); badgeBusy = false; return; }
+            const nw = ok.filter(id => !S.badges.includes(id)); if (!nw.length) return;
+            S.badges = [...new Set([...S.badges, ...ok])]; badgeBusy = true; saveData(); badgeBusy = false;
+            nw.forEach((id, i) => setTimeout(() => { toast('Yeni rozet: ' + BADGES.find(b => b[0] === id)[1]); if (i === 0) winSound(); }, i * 600));
+        }
+        function badgesHtml() {
+            const st = badgeStats(), got = BADGES.filter(b => st[b[3]] >= b[4]).length;
+            return `<div class="${CARD} space-y-3"><div class="flex items-center justify-between"><h3 class="font-bold text-lg">Rozetler</h3><span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">${got} / ${BADGES.length}</span></div><div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">${BADGES.map(b => { const ok = st[b[3]] >= b[4]; return `<div title="${b[2]}" class="p-2.5 rounded-2xl text-center ${ok ? 'bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800' : 'bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800'}"><i data-lucide="${ok ? 'award' : 'lock'}" class="w-5 h-5 mx-auto ${ok ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'}"></i><div class="text-[11px] font-bold mt-1 ${ok ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}">${b[1]}</div><div class="text-[10px] font-medium text-slate-600 dark:text-slate-400">${ok ? 'Kazanıldı' : (b[3] === 'min' ? Math.floor(st.min / 60) + ' / ' + b[4] / 60 + ' sa' : Math.min(st[b[3]], b[4]) + ' / ' + b[4])}</div></div>`; }).join('')}</div></div>`;
+        }
+
+        function openFocus() { document.getElementById('focus-ov').classList.remove('hidden'); document.body.style.overflow = 'hidden'; focusSync(); lucide.createIcons(); }
+        function closeFocus() { document.getElementById('focus-ov').classList.add('hidden'); document.body.style.overflow = ''; }
+        function focusSync() {
+            const ov = document.getElementById('focus-ov'); if (!ov || ov.classList.contains('hidden')) return;
+            document.getElementById('focus-time').innerText = document.getElementById('timer-display').innerText;
+            document.getElementById('focus-lesson').innerText = document.getElementById('timer-lesson-select').value;
+            document.getElementById('focus-status').innerText = document.getElementById('timer-status-text').innerText;
+            document.getElementById('focus-btn').innerText = timerRunning ? 'Durdur' : 'Başlat';
+            const it = todayItems().find(i => !i.t.completed), tk = document.getElementById('focus-task'), bt = document.getElementById('focus-done');
+            tk.innerText = it ? it.t.title : 'Bugünün planındaki tüm görevler tamam'; bt.classList.toggle('hidden', !it);
+        }
+        function focusDone() { const it = todayItems().find(i => !i.t.completed); if (!it) return; it.src === 'weekly' ? toggleWeeklyTask(it.day, it.idx) : toggleTodayTask(it.t.id); focusSync(); }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { const f = document.getElementById('focus-ov'); if (f && !f.classList.contains('hidden')) closeFocus(); } });
         function fmtHM(sec) { const m = Math.round(sec / 60), h = Math.floor(m / 60); return h ? `${h} sa ${m % 60} dk` : `${m} dk`; }
         let durBusy = false;
         async function backfillDurations() {
@@ -721,7 +835,8 @@
             const day = DAYS_TR[(new Date().getDay() + 6) % 7], titles = new Set(appData.todayTasks.map(t => t.title));
             const a = appData.todayTasks.map(t => ({ t, src: 'today' }));
             (appData.weekly[day] || []).forEach((t, idx) => { if (!titles.has(t.title)) a.push({ t, src: 'weekly', day, idx }); });
-            return a;
+            const isLate = i => i.t.late && !i.t.completed;
+            return [...a.filter(isLate), ...a.filter(i => !isLate(i))];
         }
         function videoOf(t) {
             let c, v;
@@ -747,7 +862,7 @@
         function afterTaskToggle(t, pid) {
             // Video görevi: playlistteki videoyu da aynı duruma getir (konu tiki ve tekrarlar da oradan gelir)
             const f = videoOf(t);
-            if (t.completed) { tickSound(); popKey = pid || t.id || t.title; setTimeout(() => { popKey = null; }, 900); }
+            if (t.completed) { tickSound(); popKey = pid || t.id || t.title; setTimeout(() => { popKey = null; if (hideDone()) renderTodayTasks(); }, 900); }
             if (f && f.v.completed !== t.completed) toggleCampVideo(f.camp.id, f.v.id);
             if (t.completed) setTimeout(checkAllDone, 500);
         }
@@ -768,6 +883,7 @@
             const container = document.getElementById('today-tasks-container');
             container.innerHTML = '';
             const items = todayItems();
+            renderPlanTime(items);
             if (items.length === 0) {
                 container.innerHTML = suggestHtml();
                 document.getElementById('today-completed-count').innerText = `0 / 0 tamamlandı`;
@@ -777,9 +893,11 @@
             const completed = items.filter(i => i.t.completed).length, total = items.length, pct = Math.round((completed / total) * 100);
             document.getElementById('today-completed-count').innerText = `${completed} / ${total} tamamlandı`;
             document.getElementById('today-completion-pct').innerText = `%${pct} bitti`;
-            items.forEach(it => { const div = document.createElement('div'); div.innerHTML = todayRowHtml(it, false); container.appendChild(div.firstElementChild); });
+            const shown = hideDone() ? items.filter(i => !i.t.completed || (popKey && popKey === (i.t.id || i.t.title))) : items;
+            shown.forEach(it => { const div = document.createElement('div'); div.innerHTML = todayRowHtml(it, false); container.appendChild(div.firstElementChild); });
+            const hb = document.getElementById('today-hide-btn'); if (hb) hb.innerText = hideDone() ? `Bitenleri göster (${completed})` : 'Bitenleri gizle';
             if (items.every(i => i.t.completed)) { const sg = document.createElement('div'); sg.className = 'pt-2'; sg.innerHTML = suggestHtml(); container.appendChild(sg); }
-            refreshTodayPreview();
+            refreshTodayPreview(); focusSync();
         }
         function openTodayPreview() { document.getElementById('today-preview').classList.remove('hidden'); document.body.style.overflow = 'hidden'; renderTodayPreview(); }
         function closeTodayPreview() { document.getElementById('today-preview').classList.add('hidden'); if (document.getElementById('day-editor').classList.contains('hidden')) document.body.style.overflow = ''; }
@@ -787,7 +905,7 @@
         function renderTodayPreview() {
             const items = todayItems(), done = items.filter(i => i.t.completed).length, day = DAYS_TR[(new Date().getDay() + 6) % 7];
             document.getElementById('tp-title').innerText = `Bugünün planı · ${day}`;
-            document.getElementById('tp-sub').innerText = items.length ? `${done} / ${items.length} tamamlandı` : '';
+            { const ps = items.reduce((a, i) => a + taskSec(i.t), 0); document.getElementById('tp-sub').innerText = items.length ? `${done} / ${items.length} tamamlandı${ps > 0 ? ' · süresi belli ' + fmtHM(ps) : ''}` : ''; }
             document.getElementById('tp-list').innerHTML = items.length ? items.map(i => todayRowHtml(i, true)).join('') : '<div class="text-sm text-slate-600 dark:text-slate-400 text-center py-8 md:col-span-2">Bugün için görev yok. Haftalık programdan gün düzenleyerek görev ekleyebilirsin.</div>';
             lucide.createIcons();
         }
@@ -896,7 +1014,7 @@
                     <div>
                         <div class="flex justify-between items-center mb-3">
                             <h3 class="font-bold text-sm text-indigo-600 dark:text-indigo-400 flex items-center gap-2">${day}${day === todayName ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-600 text-white font-bold">Bugün</span>' : ''}</h3>
-                            <span class="text-[11px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full font-bold">${tasks.length} Görev</span>
+                            <span class="text-[11px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full font-bold">${tasks.length} Görev${(() => { const ps = tasks.reduce((a, t) => a + taskSec(t), 0); return ps > 0 ? ' · ' + fmtHM(ps) : ''; })()}</span>
                         </div>
                         <div class="max-h-48 overflow-y-auto pr-1 space-y-1 bg-slate-50 dark:bg-slate-950/40 p-3 rounded-2xl border border-slate-100 dark:border-slate-800">
                             ${tasksHtml.length ? tasksHtml : '<div class="text-center py-6 text-xs text-slate-600 dark:text-slate-400 font-medium"><i data-lucide="calendar-plus" class="w-5 h-5 mx-auto mb-1.5 opacity-60"></i>Bu güne henüz görev eklemedin</div>'}
@@ -913,7 +1031,7 @@
         }
 
         function toggleWeeklyTask(day, index, pid) {
-            const s0 = pid ? null : JSON.stringify(appData), tn = DAYS_TR[(new Date().getDay() + 6) % 7];
+            const s0 = pid ? null : lightSnap(), tn = DAYS_TR[(new Date().getDay() + 6) % 7];
             const t = appData.weekly[day][index]; t.completed = !t.completed; t.doneOn = t.completed ? today() : null;
             if (!videoOf(t)) t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
             afterTaskToggle(t, pid);
@@ -924,7 +1042,7 @@
                 else if (!t.completed && t.counted) { const R = dayRec(t.counted); R.ql = R.ql || {}; R.q = Math.max(0, (R.q || 0) - t.n); R.ql[t.lesson] = Math.max(0, (R.ql[t.lesson] || 0) - t.n); t.counted = null; }
             }
             saveData(); if (typeof dayEd !== 'undefined' && dayEd.day === day && !document.getElementById('day-editor').classList.contains('hidden')) renderDayPlan();
-            if (t.completed && s0) toastUndo((day !== tn ? 'Bugün (' + tn + ') yapıldı olarak yazıldı' : 'Görev tamamlandı') + extra + '.', s0);
+            if (t.completed && s0) toastUndo((day !== tn ? 'Bugün (' + tn + ') yapıldı olarak yazıldı' : 'Görev tamamlandı') + extra + '.', s0, true);
             else if (t.completed && extra) toast(extra.slice(3) + '.');
         }
 
@@ -1126,7 +1244,8 @@
             updateTimerDisplay();
         }
 
-        function updateTimerDisplay() {
+        function updateTimerDisplay() { _updateTimerDisplay(); focusSync(); }
+        function _updateTimerDisplay() {
             let s = timerSeconds;
             if (currentTimerMode === 'stopwatch') {
                 let hrs = Math.floor(s / 3600), mins = Math.floor((s % 3600) / 60), secs = s % 60;
@@ -1168,7 +1287,7 @@
 
         function updateAllViews() {
             renderHeaderPercentage(); renderTodayTasks(); renderTodayExtra(); renderCamps(); renderWeeklyProgram();
-            renderCurriculum(); renderExams(); renderWrong(); renderCalendar(); if (cp) renderCampPreview(); renderStudyStats(); lucide.createIcons();
+            renderCurriculum(); renderExams(); renderWrong(); renderCalendar(); if (cp) renderCampPreview(); renderStudyStats(); lucide.createIcons(); setTimeout(checkBadges, 0);
         }
 
         // ===== Konu: tamamlama, aralıklı tekrar, zorluk, not =====
@@ -1248,16 +1367,18 @@
                 ${stat('Bu Hafta', (wTotal / 60).toFixed(1) + ' sa', 'son 7 gün toplam', 'text-indigo-600 dark:text-indigo-400')}
                 ${stat('Seri', streak() + ' gün', 'üst üste çalışılan gün', 'text-amber-600 dark:text-amber-400')}
             </div>
+            ${weekReviewHtml()}${examPlanHtml()}
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 ${goalCard}${qCard}
                 <div class="${CARD}"><h3 class="font-bold text-lg mb-3">Bugünün Tekrarları <span class="text-xs font-bold text-amber-700 dark:text-amber-300">(${due.length + wDue.length})</span></h3>
                     <div class="space-y-2 max-h-44 overflow-y-auto">${wDue.map(w => `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-xs"><span class="font-semibold text-slate-800 dark:text-slate-200">Yanlış: ${esc(w.lesson)} - ${esc(w.topic)} <span class="text-rose-800 dark:text-rose-300">(${(w.step || 0) + 1}. tekrar)</span></span><button onclick="bumpWrong('${w.id}')" class="shrink-0 px-2.5 py-1 bg-rose-600 text-white rounded-lg font-bold">Çözdüm</button></div>`).join('')}${due.map(r => `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-xs"><span class="font-semibold text-slate-800 dark:text-slate-200">${esc(r.lesson)}: ${esc(r.topic)} <span class="text-amber-800 dark:text-amber-300">(${r.step}. tekrar${r.due < today() ? ', gecikmiş' : ''})</span></span><button onclick="doneReview('${r.id}')" class="shrink-0 px-2.5 py-1 bg-amber-600 text-white rounded-lg font-bold">Tamam</button></div>`).join('') || (wDue.length ? '' : '<div class="text-xs text-slate-600 dark:text-slate-400 py-6 text-center">Bugün tekrar yok. Konu bitirdikçe 1, 3, 7 ve 21. günlere otomatik eklenir.</div>')}</div>
                 </div>
             </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${balanceHtml()}${lessonVidHtml()}</div>
             <details ${moreOpen ? 'open' : ''} ontoggle="moreOpen=this.open">
                 <summary class="list-none cursor-pointer flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-800 dark:text-slate-100"><span>Daha fazla</span><span class="text-xs font-semibold text-slate-600 dark:text-slate-400 text-right">Haftalık özet · Zayıf konular · Çalışma grafiği</span></summary>
                 <div class="space-y-6 mt-4">
-                    ${weekCard}
+                    ${weekCard}${badgesHtml()}
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         ${weakCard}
                         <div class="${CARD}"><h3 class="font-bold text-lg mb-4">Son 7 Gün Çalışma</h3>
@@ -1357,14 +1478,19 @@
             st.obStep = n + 1; saveData();
         }
         function toastBox() { let b = document.getElementById('toasts'); if (!b) { b = document.createElement('div'); b.id = 'toasts'; b.className = 'fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 w-[90%] max-w-md pointer-events-none'; document.body.appendChild(b); } return b; }
-        function toastUndo(msg, snap) {
+        function toastUndo(msg, snap, light) {
             document.querySelectorAll('#toasts [data-undo]').forEach(x => x.remove());
             const d = document.createElement('div'); d.dataset.undo = '1'; d.className = 'pointer-events-auto pl-4 pr-2 py-2 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold shadow-lg max-w-full flex items-center gap-3';
             const sp = document.createElement('span'); sp.innerText = msg; const b = document.createElement('button');
             b.className = 'px-3 py-1.5 rounded-xl bg-indigo-500 text-white text-xs font-bold active:scale-95 shrink-0'; b.innerText = 'Geri al';
-            b.onclick = () => { d.remove(); restoreSnap(snap); toast('Geri alındı.'); }; d.append(sp, b); toastBox().appendChild(d); setTimeout(() => d.remove(), 6000);
+            b.onclick = () => { d.remove(); restoreSnap(snap, light); toast('Geri alındı.'); }; d.append(sp, b); toastBox().appendChild(d); setTimeout(() => d.remove(), 6000);
         }
-        function restoreSnap(snap) { appData = typeof snap === 'string' ? JSON.parse(snap) : snap; mergeMissingLessons(); saveData(); }
+        function lightSnap() { return JSON.stringify(appData, (k, v) => k === 'img' ? undefined : v); }
+        function restoreSnap(snap, light) {
+            const nd = typeof snap === 'string' ? JSON.parse(snap) : snap;
+            if (light) { const m = new Map((appData.wrongs || []).map(w => [w.id, w.img])); (nd.wrongs || []).forEach(w => { if (!w.img && m.get(w.id)) w.img = m.get(w.id); }); }
+            appData = nd; mergeMissingLessons(); saveData();
+        }
         function undoable(msg, fn) { const snap = JSON.stringify(appData); fn(); toastUndo(msg, snap); }
         // Günlük otomatik anlık yedek (son 7 gün, fotoğraflar hariç)
         function takeDailySnapshot() {
@@ -1463,7 +1589,25 @@
         }
 
         // ===== Veriye bağlı plan ve koç =====
+        function autoFillByMinutes() {
+            const avg = allVidAvg(), goal = appData.settings.dailyGoal || 240, vb = Math.round(goal * 0.6) * 60, queue = [];
+            appData.camps.forEach(c => c.videos.forEach(v => { if (!v.completed) queue.push({ c, v, sec: v.dur > 0 ? v.dur : (avg || 900) }); }));
+            if (!queue.length || !appData.camps.some(c => c.videos.some(v => v.dur > 0))) return false;
+            const s0 = JSON.stringify(appData), hadW = Object.values(appData.weekly).some(a => a.length), rv = appData.reviews.filter(r => !r.done).sort((a, b) => a.due.localeCompare(b.due)); let n = 0;
+            const mk = o => ({ id: 'ap_' + Date.now() + '_' + (n++) + Math.random().toString(36).slice(2, 5), completed: false, ...o });
+            DAYS_TR.forEach((d, i) => {
+                const tasks = [], budget = i === 6 ? vb / 2 : vb; let used = 0, lesson = null;
+                if (i !== 5) while (queue.length && (used === 0 || used + queue[0].sec <= budget * 1.2) && used < budget) { const q = queue.shift(); used += q.sec; lesson = lesson || lessonOfCamp(q.c); tasks.push(mk({ title: q.v.title, kind: 'video', cid: q.c.id, vid: q.v.id })); }
+                if (i < 5 && lesson && appData.curriculum.some(c => c.lesson === lesson)) { const sn = Math.max(10, Math.round(((goal * 60 - vb) / 90) / 5) * 5); tasks.push(mk({ title: `${lesson} · Karışık · ${sn} soru`, kind: 'solve', lesson, topic: 'Karışık', n: sn })); }
+                if (i < 5) { const r = rv.shift(), wk = weakTopics(); if (r) tasks.push(mk({ title: `Tekrar: ${r.lesson} - ${r.topic}` })); else if (wk.length) tasks.push(mk({ title: `Zayıf konu tekrarı: ${wk[i % wk.length].lesson} - ${wk[i % wk.length].topic} (30 soru)` })); }
+                else if (i === 5) tasks.push(mk({ title: appData.denemeler.filter(e => e.tyt).length <= appData.denemeler.filter(e => e.ayt).length ? 'TYT Deneme + yanlış analizi' : 'AYT Deneme + yanlış analizi' }));
+                else tasks.push(mk({ title: 'Haftalık genel tekrar + yanlış defteri' }));
+                appData.weekly[d] = tasks;
+            });
+            saveData(); hadW ? toastUndo('Program süreye göre yeniden oluşturuldu.', s0) : toast(`Her gün yaklaşık ${fmtHM(vb)} video + soru çözümü planlandı (günlük hedefin ${fmtHM(goal * 60)}).`); return true;
+        }
         function autoFillAIPlan() {
+            if (autoFillByMinutes()) return;
             const s0 = JSON.stringify(appData), hadW = Object.values(appData.weekly).some(a => a.length);
             const weakSet = new Set(weakTopics().map(o => o.lesson + '|' + o.topic));
             const rank = x => (weakSet.has(x.lesson + '|' + x.t.name) ? -2 : 0) +  (x.t.flag === 'zor' ? -2 : x.t.flag === 'tekrar' ? -1 : 0) + lessonPct(appData.curriculum.find(c => c.lesson === x.lesson));
@@ -1487,7 +1631,7 @@
         function unlogAct(type, text) { const a = appData.activity || []; for (let i = a.length - 1; i >= 0; i--) if (a[i].d === today() && a[i].type === type && a[i].text === text) { a.splice(i, 1); break; } }
         function toggleTodayTask(id) {
             const t = appData.todayTasks.find(x => x.id === id); if (!t) return;
-            const s0 = JSON.stringify(appData);
+            const s0 = lightSnap();
             t.completed = !t.completed;
             let o = null;
             if (t.srcW) Object.keys(appData.weekly).forEach(d => appData.weekly[d].forEach((x, i) => { if (x.id === t.srcW) o = { day: d, idx: i, x }; }));
@@ -1497,7 +1641,7 @@
                 mirrorToWeekly(t);
                 afterTaskToggle(t); saveData();
             }
-            if (t.completed) toastUndo(t.late ? 'Gecikmiş görev bugüne (' + DAYS_TR[(new Date().getDay() + 6) % 7] + ') yazıldı.' : 'Görev tamamlandı.', s0);
+            if (t.completed) toastUndo(t.late ? 'Gecikmiş görev bugüne (' + DAYS_TR[(new Date().getDay() + 6) % 7] + ') yazıldı.' : 'Görev tamamlandı.', s0, true);
         }
         // Bugün planında yapılan görev, yapıldığı günün haftalık kartında da tikli görünür
         function mirrorToWeekly(t) {
@@ -2039,14 +2183,14 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
         function runLoop() {
             timerRunning = true; clearInterval(timerInterval);
             document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Durdur</span>'; lucide.createIcons();
-            timerInterval = setInterval(timerTick, 1000); wakeOn(); timerCardState(true);
+            timerInterval = setInterval(timerTick, 1000); wakeOn(); timerCardState(true); focusSync();
         }
         function toggleTimer() { timerRunning ? pauseTimer() : startTimer(); }
         function startTimer() { if (timerRunning) return; timerStartAt = Date.now(); runLoop(); saveTimerState(); timerTick(); }
         function pauseTimer() {
             if (timerRunning) { timerBase = timerElapsed(); timerStartAt = null; }
             timerRunning = false; clearInterval(timerInterval); wakeOff(); timerCardState(false);
-            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Başlat</span>'; lucide.createIcons(); saveTimerState();
+            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Başlat</span>'; lucide.createIcons(); saveTimerState(); focusSync();
         }
         function resetTimer() { pauseTimer(); setTimerMode(currentTimerMode); }
         function restoreTimer() {
@@ -2229,5 +2373,20 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             }
         };
     </script>
+<div id="focus-ov" class="hidden fixed inset-0 z-[80] bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center" role="dialog" aria-label="Odak modu">
+        <button onclick="closeFocus()" aria-label="Kapat" class="absolute top-4 right-4 p-3 rounded-2xl bg-slate-800 hover:bg-slate-700"><i data-lucide="x" class="w-6 h-6"></i></button>
+        <div id="focus-lesson" class="text-sm font-bold text-violet-300 mb-2"></div>
+        <div id="focus-time" class="text-6xl md:text-8xl font-black font-mono tracking-wider">00:00:00</div>
+        <div id="focus-status" class="text-sm text-slate-400 mt-3 font-medium"></div>
+        <div class="mt-8 max-w-md w-full p-4 rounded-2xl bg-slate-900 border border-slate-800">
+            <div class="text-[11px] font-bold text-slate-400 mb-1">Şu anki görev</div>
+            <div id="focus-task" class="text-base font-semibold break-words">-</div>
+            <button id="focus-done" onclick="focusDone()" class="mt-3 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-sm font-bold active:scale-95">Görevi bitirdim</button>
+        </div>
+        <div class="flex gap-3 mt-8">
+            <button id="focus-btn" onclick="toggleTimer()" class="px-8 py-3.5 rounded-2xl bg-violet-600 hover:bg-violet-700 text-base font-bold active:scale-95">Başlat</button>
+            <button onclick="saveTimerLog()" class="px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-base font-bold active:scale-95">Kaydet</button>
+        </div>
+    </div>
 </body>
 </html>
