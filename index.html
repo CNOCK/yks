@@ -197,12 +197,9 @@
 
                         <!-- Sayaç Butonları -->
                         <div class="flex gap-1.5 sm:gap-2">
-                            <button onclick="startTimer()" id="timer-start-btn" class="flex-1 min-w-0 whitespace-nowrap py-3 bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold rounded-2xl transition shadow-sm flex items-center justify-center space-x-1.5 active:scale-95">
+                            <button onclick="toggleTimer()" id="timer-start-btn" class="flex-1 min-w-0 whitespace-nowrap py-3 bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold rounded-2xl transition shadow-sm flex items-center justify-center space-x-1.5 active:scale-95">
                                 <i data-lucide="play" class="w-4 h-4"></i>
                                 <span>Başlat</span>
-                            </button>
-                            <button onclick="pauseTimer()" class="shrink-0 px-3 sm:px-4 py-3 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 text-sm font-bold rounded-2xl transition active:scale-95 shadow-xs">
-                                Durdur
                             </button>
                             <button onclick="resetTimer()" class="shrink-0 px-3 sm:px-4 py-3 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 text-sm font-bold rounded-2xl transition active:scale-95 shadow-xs">
                                 Sıfırla
@@ -684,8 +681,8 @@
         function todayRowHtml(it, compact) {
             const t = it.t, link = taskLink(t), w = it.src === 'weekly';
             const tg = w ? `toggleWeeklyTask('${it.day}', ${it.idx})` : `toggleTodayTask('${t.id}')`, dl = w ? `deleteWeeklyTask('${it.day}', ${it.idx})` : `deleteTodayTask('${t.id}')`;
-            const cls = `${compact ? 'text-xs' : 'text-sm'} truncate ${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'font-semibold'}`;
-            const title = link ? `<a href="${link}" target="_blank" rel="noopener" class="${cls} ${t.completed ? '' : 'text-indigo-700 dark:text-indigo-300'} hover:underline flex items-center gap-1 min-w-0"><span class="truncate">${esc(t.title)}</span><i data-lucide="external-link" class="w-3 h-3 shrink-0 opacity-70"></i></a>` : `<span class="${cls}">${esc(t.title)}</span>`;
+            const cls = `${compact ? 'text-xs' : 'text-sm'} break-words leading-snug min-w-0 ${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'font-semibold'}`;
+            const title = link ? `<a href="${link}" target="_blank" rel="noopener" class="${cls} ${t.completed ? '' : 'text-indigo-700 dark:text-indigo-300'} hover:underline flex items-center gap-1 min-w-0"><span class="break-words min-w-0">${esc(t.title)}</span><i data-lucide="external-link" class="w-3 h-3 shrink-0 opacity-70"></i></a>` : `<span class="${cls}">${esc(t.title)}</span>`;
             return `<div class="${popKey && popKey === (t.id || t.title) ? 'task-pop ' : ''}flex items-center justify-between gap-2 ${compact ? 'px-2.5 py-2 rounded-xl' : 'p-3.5 rounded-2xl'} border transition ${t.completed ? 'bg-slate-50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800 opacity-60' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800'}">
                 <div class="flex items-center gap-3 min-w-0">
                     ${popKey && popKey === (t.id || t.title) ? `${[0,45,90,135,180,225,270,315].map(a => `<i class="spark" style="--a:${a}deg"></i>`).join('')}` : ''}<input type="checkbox" ${t.completed ? 'checked' : ''} onchange="${tg}" class="w-4 h-4 shrink-0 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer">
@@ -1941,9 +1938,10 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
         function wakeOff() { try { if (wakeLock) wakeLock.release(); } catch (e) { } wakeLock = null; }
         function runLoop() {
             timerRunning = true; clearInterval(timerInterval);
-            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Sürüyor</span>'; lucide.createIcons();
+            document.getElementById('timer-start-btn').innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Durdur</span>'; lucide.createIcons();
             timerInterval = setInterval(timerTick, 1000); wakeOn(); timerCardState(true);
         }
+        function toggleTimer() { timerRunning ? pauseTimer() : startTimer(); }
         function startTimer() { if (timerRunning) return; timerStartAt = Date.now(); runLoop(); saveTimerState(); timerTick(); }
         function pauseTimer() {
             if (timerRunning) { timerBase = timerElapsed(); timerStartAt = null; }
