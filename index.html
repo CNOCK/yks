@@ -33,7 +33,12 @@
         @media (prefers-reduced-motion: reduce) { .today-glow { animation: none; } }
         @keyframes taskPop { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16,185,129,.55); background-color: rgba(16,185,129,.18) } 35% { transform: scale(1.025); box-shadow: 0 0 0 10px rgba(16,185,129,0) } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16,185,129,0) } }
         @keyframes boxPop { 0% { transform: scale(1) } 40% { transform: scale(1.6) rotate(-8deg) } 100% { transform: scale(1) } }
-        .task-pop { animation: taskPop .65s ease-out; }
+        .task-pop { animation: taskPop .65s ease-out; position: relative; }
+        .spark { position: absolute; left: 24px; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 9999px; background: #10b981; opacity: 0; pointer-events: none; animation: spark .7s ease-out forwards; }
+        .spark:nth-child(3n+2) { background: #6366f1; } .spark:nth-child(3n) { background: #f59e0b; }
+        @keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(4px) scale(1) } 100% { opacity: 0; transform: rotate(var(--a)) translateX(30px) scale(.4) } }
+        @media (prefers-reduced-motion: reduce) { .spark { display: none; } }
+        .wkbar { transition: transform .15s ease; } .wkbar:active { transform: scaleY(.97); }
         .task-pop input[type=checkbox] { animation: boxPop .5s ease-out; }
         @media (prefers-reduced-motion: reduce) { .task-pop, .task-pop input[type=checkbox] { animation: none; } }
         .animate-pulse-soft { animation: pulseSoft 2s ease-in-out infinite; }
@@ -657,10 +662,23 @@
         }
         function taskLink(t) { const f = videoOf(t); return f && f.v.vid ? `https://www.youtube.com/watch?v=${f.v.vid}${f.camp.pl ? '&list=' + f.camp.pl : ''}` : null; }
         let popKey = null;
+        function soundOn() { return localStorage.getItem('yks_snd') !== '0'; }
+        function setSound(on) { localStorage.setItem('yks_snd', on ? '1' : '0'); if (on) tickSound(); renderSyncCard(true); }
+        let _ac = null;
+        function tickSound() {
+            if (!soundOn()) return;
+            try {
+                const A = window.AudioContext || window.webkitAudioContext; if (!A) return; _ac = _ac || new A(); if (_ac.state === 'suspended') _ac.resume();
+                const t0 = _ac.currentTime;
+                [[660, 0], [988, 0.09], [1318, 0.18]].forEach(([f, d]) => { const o = _ac.createOscillator(), g = _ac.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(_ac.destination);
+                    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.16, t0 + d + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.22); o.start(t0 + d); o.stop(t0 + d + 0.25); });
+                if (navigator.vibrate) navigator.vibrate(12);
+            } catch (e) { }
+        }
         function afterTaskToggle(t) {
             // Video görevi: playlistteki videoyu da aynı duruma getir (konu tiki ve tekrarlar da oradan gelir)
             const f = videoOf(t);
-            if (t.completed) { popKey = t.id || t.title; setTimeout(() => { popKey = null; }, 900); }
+            if (t.completed) { tickSound(); popKey = t.id || t.title; setTimeout(() => { popKey = null; }, 900); }
             if (f && f.v.completed !== t.completed) toggleCampVideo(f.camp.id, f.v.id);
         }
         function todayRowHtml(it, compact) {
@@ -670,7 +688,7 @@
             const title = link ? `<a href="${link}" target="_blank" rel="noopener" class="${cls} ${t.completed ? '' : 'text-indigo-700 dark:text-indigo-300'} hover:underline flex items-center gap-1 min-w-0"><span class="truncate">${esc(t.title)}</span><i data-lucide="external-link" class="w-3 h-3 shrink-0 opacity-70"></i></a>` : `<span class="${cls}">${esc(t.title)}</span>`;
             return `<div class="${popKey && popKey === (t.id || t.title) ? 'task-pop ' : ''}flex items-center justify-between gap-2 ${compact ? 'px-2.5 py-2 rounded-xl' : 'p-3.5 rounded-2xl'} border transition ${t.completed ? 'bg-slate-50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800 opacity-60' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800'}">
                 <div class="flex items-center gap-3 min-w-0">
-                    <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="${tg}" class="w-4 h-4 shrink-0 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer">
+                    ${popKey && popKey === (t.id || t.title) ? `${[0,45,90,135,180,225,270,315].map(a => `<i class="spark" style="--a:${a}deg"></i>`).join('')}` : ''}<input type="checkbox" ${t.completed ? 'checked' : ''} onchange="${tg}" class="w-4 h-4 shrink-0 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer">
                     ${t.late && !t.completed ? '<span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">Gecikmiş</span>' : ''}${title}
                 </div>
                 <button onclick="${dl}" aria-label="Sil" class="shrink-0 text-slate-500 dark:text-slate-400 hover:text-rose-500 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
@@ -795,9 +813,9 @@
                 div.className = `${day === weekSel ? 'flex' : 'hidden md:flex'} bg-white dark:bg-slate-900 rounded-3xl p-5 border ${day === todayName ? 'today-glow border-indigo-400' : 'border-slate-200 dark:border-slate-800'} shadow-sm flex-col justify-between md:h-[340px] min-h-[220px]`;
                 
                 let tasksHtml = tasks.map((t, idx) => `
-                    <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none">
+                    <div class="${popKey && popKey === (t.id || t.title) ? 'task-pop rounded-lg ' : ''}flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none">
                         <div class="flex items-center space-x-2 overflow-hidden">
-                            <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${day}', ${idx})" class="w-3.5 h-3.5 text-indigo-600 rounded cursor-pointer">
+                            ${popKey && popKey === (t.id || t.title) ? `${[0,45,90,135,180,225,270,315].map(a => `<i class="spark" style="--a:${a}deg"></i>`).join('')}` : ''}<input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${day}', ${idx})" class="w-3.5 h-3.5 text-indigo-600 rounded cursor-pointer">
                             <span class="${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} truncate">${esc(t.title)}</span>
                         </div>
                         <button onclick="deleteWeeklyTask('${day}', ${idx})" class="text-slate-500 dark:text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -878,7 +896,7 @@
         }
         function renderDayPlan() {
             const d = dayEd.day, tasks = appData.weekly[d] || [], el = document.getElementById('de-plan');
-            el.innerHTML = tasks.length ? tasks.map((t, i) => `<div class="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none"><label class="flex items-center gap-2 min-w-0 flex-1"><input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${d}', ${i})" class="w-4 h-4 shrink-0 rounded"><span class="${t.completed ? 'line-through text-slate-500' : 'text-slate-900 dark:text-slate-100 font-medium'} truncate">${esc(t.title)}</span></label><button onclick="deDel(${i})" aria-label="Sil" class="shrink-0 p-1 text-slate-500 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>`).join('') : '<div class="text-center text-xs text-slate-600 dark:text-slate-400 py-3">Bu gün için henüz bir şey yok. Aşağıdan ekle.</div>';
+            el.innerHTML = tasks.length ? tasks.map((t, i) => `<div class="${popKey && popKey === (t.id || t.title) ? 'task-pop rounded-lg ' : ''}flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none"><label class="flex items-center gap-2 min-w-0 flex-1"><input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${d}', ${i})" class="w-4 h-4 shrink-0 rounded"><span class="${t.completed ? 'line-through text-slate-500' : 'text-slate-900 dark:text-slate-100 font-medium'} truncate">${esc(t.title)}</span></label><button onclick="deDel(${i})" aria-label="Sil" class="shrink-0 p-1 text-slate-500 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>`).join('') : '<div class="text-center text-xs text-slate-600 dark:text-slate-400 py-3">Bu gün için henüz bir şey yok. Aşağıdan ekle.</div>';
             lucide.createIcons();
         }
         function deDel(i) { deleteWeeklyTask(dayEd.day, i); renderDayPlan(); }
@@ -1169,7 +1187,8 @@
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         ${weakCard}
                         <div class="${CARD}"><h3 class="font-bold text-lg mb-4">Son 7 Gün Çalışma</h3>
-                    <div class="flex items-end justify-between gap-2 h-36">${week.map(d => { const m = dayLog(d).total; return `<div class="flex-1 flex flex-col items-center justify-end h-full"><span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${m || ''}</span><div class="w-full rounded-t-lg ${d === today() ? 'bg-indigo-600' : 'bg-indigo-300 dark:bg-indigo-800'}" style="height:${Math.max(m ? 4 : 0, m / mx * 100)}%"></div><span class="text-[11px] mt-1 text-slate-600 dark:text-slate-400 font-semibold">${['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][(new Date(d + 'T12:00:00').getDay() + 6) % 7]}</span></div>`; }).join('')}</div>
+                    <div id="wk-bars" class="flex items-end justify-between gap-2 h-36">${weekBarsHtml()}</div>
+                    <div id="wk-detail" class="mt-3">${weekDetailHtml()}</div>
                     ${lessonDist}
                 </div>
                     </div>
@@ -1485,6 +1504,25 @@
             appData.wrongs.filter(w => w.date === d).forEach(w => it.push({ type: 'wrong', text: `${w.lesson}: ${w.topic}` }));
             return it;
         }
+        let wkPick = null;
+        function weekDays7() { return [...Array(7)].map((_, i) => addDays(today(), i - 6)); }
+        function weekBarsHtml() {
+            const week = weekDays7(), mx = Math.max(60, ...week.map(d => dayLog(d).total)), sel = wkPick || today();
+            return week.map(d => {
+                const L = dayLog(d), m = L.total, ls = Object.keys(L.lessons || {}).sort((a, b) => L.lessons[b] - L.lessons[a]), on = d === sel;
+                const segs = ls.length ? ls.map(k => `<div style="height:${L.lessons[k] / Math.max(m, 1) * 100}%;background:${getLessonTheme(k).accent}"></div>`).join('') : (m ? '<div class="h-full bg-indigo-400"></div>' : '');
+                return `<button onclick="pickWeekDay('${d}')" aria-label="${d} ayrıntısı" class="wkbar flex-1 flex flex-col items-center justify-end h-full min-w-0"><span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${m || ''}</span><div class="w-full rounded-t-lg overflow-hidden flex flex-col justify-end ${on ? 'ring-2 ring-offset-1 ring-indigo-600 dark:ring-offset-slate-900' : ''} ${m ? '' : 'bg-slate-100 dark:bg-slate-800'}" style="height:${m ? Math.max(4, m / mx * 100) : 3}%">${segs}</div><span class="text-[11px] mt-1 ${on ? 'text-indigo-700 dark:text-indigo-300 font-extrabold' : 'text-slate-600 dark:text-slate-400 font-semibold'}">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][(new Date(d + 'T12:00:00').getDay() + 6) % 7]}${d === today() ? ' •' : ''}</span></button>`;
+            }).join('');
+        }
+        function weekDetailHtml() {
+            const d = wkPick || today(), L = dayLog(d), ls = Object.keys(L.lessons || {}).sort((a, b) => L.lessons[b] - L.lessons[a]), qs = L.ql ? Object.keys(L.ql) : [];
+            const head = new Date(d + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
+            return `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-1.5"><div class="flex justify-between items-baseline gap-2"><span class="text-xs font-bold text-slate-900 dark:text-slate-100">${head}</span><span class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">${L.total} dk${L.q ? ` · ${L.q} soru` : ''}</span></div>
+                ${ls.length ? ls.map(k => `<div class="flex items-center justify-between gap-2 text-xs"><span class="flex items-center gap-1.5 min-w-0 font-semibold text-slate-800 dark:text-slate-200"><i class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${getLessonTheme(k).accent}"></i><span class="truncate">${esc(k)}</span></span><span class="shrink-0 font-bold text-slate-900 dark:text-slate-100">${L.lessons[k]} dk <span class="font-medium text-slate-600 dark:text-slate-400">%${Math.round(L.lessons[k] / Math.max(L.total, 1) * 100)}</span></span></div>`).join('') : '<div class="text-xs text-slate-600 dark:text-slate-400">Bu gün ders süresi kaydı yok.</div>'}
+                ${qs.length ? `<div class="pt-1.5 mt-1 border-t border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300">Çözülen soru: ${qs.map(k => `${esc(k)} ${L.ql[k]}`).join(' · ')}</div>` : ''}</div>`;
+        }
+        function pickWeekDay(d) { wkPick = d; const b = document.getElementById('wk-bars'), t = document.getElementById('wk-detail'); if (b) b.innerHTML = weekBarsHtml(); if (t) t.innerHTML = weekDetailHtml(); }
+        function calLevel(min, goal) { return min > 0 ? Math.min(9, Math.max(1, Math.ceil(min / Math.max(30, goal) * 9))) : 0; }
         function renderCalendar() {
             const el = document.getElementById('tab-calendar'); if (!el) return;
             const { y, m } = calS, first = new Date(y, m, 1), off = (first.getDay() + 6) % 7, dim = new Date(y, m + 1, 0).getDate();
@@ -1494,8 +1532,8 @@
             for (let i = 0; i < off; i++) cells += '<div></div>';
             for (let n = 1; n <= dim; n++) {
                 const d = ds(n), min = dayLog(d).total, items = dayItems(d); tot += min; qs += dayLog(d).q || 0; if (min || items.length || dayLog(d).q) act++; tops += items.filter(x => x.type === 'topic').length;
-                const lv = min >= 180 ? 'bg-indigo-600 text-white' : min >= 120 ? 'bg-indigo-300 dark:bg-indigo-700 text-slate-900 dark:text-white' : min >= 60 ? 'bg-indigo-200 dark:bg-indigo-900 text-slate-900 dark:text-slate-100' : min > 0 ? 'bg-indigo-100 dark:bg-indigo-950 text-slate-900 dark:text-slate-100' : 'bg-slate-100 dark:bg-slate-800/60 text-slate-800 dark:text-slate-200';
-                cells += `<button onclick="calPick('${d}')" class="aspect-square rounded-xl p-1 text-xs font-bold flex flex-col items-center justify-between ${lv} ${d === sel ? 'ring-2 ring-offset-1 ring-indigo-600 dark:ring-offset-slate-900' : ''} ${d === today() ? 'outline outline-2 outline-rose-500' : ''}"><span>${n}</span><span class="text-[10px] font-semibold leading-none">${min ? (min / 60).toFixed(1) + 'sa' : ''}${items.length ? ' ·' + items.length : ''}${min >= goal ? ' ✓' : ''}</span></button>`;
+                const lvl = calLevel(min, goal), qd = dayLog(d).q || 0, lv = lvl === 0 ? 'bg-slate-100 dark:bg-slate-800/60 text-slate-800 dark:text-slate-200' : lvl >= 5 ? 'text-white' : 'text-slate-900 dark:text-slate-100', lvStyle = lvl ? `background:rgba(79,70,229,${(0.1 + 0.1 * (lvl - 1)).toFixed(2)})` : '';
+                cells += `<button onclick="calPick('${d}')" style="${lvStyle}" class="aspect-square overflow-hidden rounded-xl p-1 text-xs font-bold flex flex-col items-center justify-between ${lv} ${d === sel ? 'ring-2 ring-offset-1 ring-indigo-600 dark:ring-offset-slate-900' : ''} ${d === today() ? 'outline outline-2 outline-rose-500' : ''}"><span>${n}</span><span class="text-[9px] sm:text-[10px] font-semibold leading-none text-center whitespace-nowrap">${min ? (min / 60).toFixed(1) + 'sa' + (min >= goal ? '✓' : '') : ''}${qd ? `<br>${qd} soru` : ''}</span></button>`;
             }
             const L = dayLog(sel), it = dayItems(sel), nm = new Date(y, m, 1).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
             const stat = (l, v) => `<div class="${CARD} !p-4"><div class="text-xs font-semibold text-slate-600 dark:text-slate-400">${l}</div><div class="text-xl font-black text-indigo-700 dark:text-indigo-300">${v}</div></div>`;
@@ -1503,7 +1541,7 @@
             <div class="${CARD}"><div class="flex items-center justify-between"><button onclick="calNav(-1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200"><i data-lucide="chevron-left" class="w-4 h-4"></i></button><h2 class="text-lg font-bold capitalize">${nm}</h2><button onclick="calNav(1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200"><i data-lucide="chevron-right" class="w-4 h-4"></i></button></div></div>
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">${stat('Toplam Çalışma', (tot / 60).toFixed(1) + ' sa')}${stat('Aktif Gün', act)}${stat('Biten Konu', tops)}${stat('Çözülen Soru', qs)}</div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="${CARD}"><div class="grid grid-cols-7 gap-1.5 mb-2 text-center text-[11px] font-bold text-slate-600 dark:text-slate-400">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(x => `<span>${x}</span>`).join('')}</div><div class="grid grid-cols-7 gap-1.5">${cells}</div><p class="text-[11px] text-slate-600 dark:text-slate-400 mt-3">Koyuluk çalışma süresini gösterir. ✓ günlük hedefin tuttuğu günü, sayı o günkü kayıt adedini gösterir.</p></div>
+                <div class="${CARD}"><div class="grid grid-cols-7 gap-1.5 mb-2 text-center text-[11px] font-bold text-slate-600 dark:text-slate-400">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(x => `<span>${x}</span>`).join('')}</div><div class="grid grid-cols-7 gap-1.5">${cells}</div><div class="mt-3 space-y-1.5"><div class="flex items-center gap-1 text-[10px] font-bold text-slate-700 dark:text-slate-300"><span class="w-12 shrink-0">0 · yok</span>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => `<span class="flex-1 h-5 rounded-md flex items-center justify-center ${l === 0 ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200' : l >= 5 ? 'text-white' : 'text-slate-900 dark:text-slate-100'}" style="${l ? `background:rgba(79,70,229,${(0.1 + 0.1 * (l - 1)).toFixed(2)})` : ''}">${l}</span>`).join('')}<span class="w-14 shrink-0 text-right">9 · hedef</span></div><p class="text-[11px] text-slate-600 dark:text-slate-400">Renk, o günkü çalışma süresinin günlük hedefine oranını gösterir (0-9). Altındaki sayı o gün çözülen soru, ✓ hedefin tuttuğu gün.</p></div></div>
                 <div class="${CARD} space-y-3"><h3 class="font-bold">${new Date(sel + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</h3>
                     <div class="text-sm font-semibold text-slate-800 dark:text-slate-200">Çalışma: ${L.total} dk${Object.keys(L.lessons).length ? ' · ' + Object.keys(L.lessons).map(k => `${esc(k)} ${L.lessons[k]}dk`).join(', ') : ''}${L.q ? `<br>Çözülen soru: ${L.q}${L.ql ? ' · ' + Object.keys(L.ql).map(k => `${esc(k)} ${L.ql[k]}`).join(', ') : ''}` : ''}${L.total >= goal ? '<br><span class="text-emerald-700 dark:text-emerald-300">Günlük hedef tuttu ✓</span>' : ''}</div>
                     <div class="space-y-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50"><div class="text-[11px] font-extrabold text-slate-700 dark:text-slate-300">Bu güne kayıt ekle / düzelt</div>
@@ -1850,6 +1888,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                         <details class="text-xs"><summary class="cursor-pointer font-bold text-indigo-800 dark:text-indigo-300">Geçmişe dön (son 7 gün)</summary><div class="mt-2 space-y-1.5">${listSnaps().length ? listSnaps().map(x => `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-800"><span class="font-semibold">${esc(x.d)} başı</span><button onclick="restoreDay('${esc(x.d)}')" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg font-bold active:scale-95">Bu kayda dön</button></div>`).join('') : '<p class="font-medium text-slate-600 dark:text-slate-400">Henüz otomatik yedek yok. Uygulamayı her gün ilk açtığında bir tane alınır.</p>'}<p class="text-[11px] text-slate-600 dark:text-slate-400">Dönersen şu anki durum silinmez; "Geri al" ile geri gelebilirsin. Soru fotoğrafları yedeğe girmez, ama mevcut fotoğraflar korunur.</p></div></details></div>
                     <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"><div class="font-bold">Görünüm ve hatırlatma</div>
                         <div class="flex items-center gap-2 text-xs font-semibold">Yazı boyutu:${[['s','Küçük'],['m','Normal'],['l','Büyük']].map(([k,l]) => `<button onclick="setFontSize('${k}')" class="px-3 py-1.5 rounded-lg font-bold ${fontSize() === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}</div>
+                        <div class="flex items-center gap-2 text-xs font-semibold">Tik sesi:${[[1, 'Açık'], [0, 'Kapalı']].map(([k, l]) => `<button onclick="setSound(${k})" class="px-3 py-1.5 rounded-lg font-bold ${(soundOn() ? 1 : 0) === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}</div>
                         <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">Günlük hatırlatma<input id="rem-time" type="time" value="20:00" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><button onclick="downloadReminder()" class="${btn2}">Takvime ekle (.ics)</button></div></div>
                     <div class="pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 space-y-1"><div class="font-bold text-xs text-slate-800 dark:text-slate-200">Gizlilik</div>
                         <p>Verilerin bu tarayıcıda (localStorage) saklanır. Google ile giriş yaparsan kayıtların yalnızca senin Google Drive'ındaki uygulamaya özel gizli klasöre yazılır; geliştirici bu verilere erişemez ve başka bir yerde tutulmaz. Uygulama yalnızca e-posta adresini (hesabı göstermek için) ve bu gizli klasörü okur. Playlist çekerken yalnızca listenin adresi YouTube'a gönderilir.</p></div>
