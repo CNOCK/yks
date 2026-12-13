@@ -630,17 +630,36 @@
         }
 
         // Hassas Yüzde (%80.42 formatı)
+        function fmtHM(sec) { const m = Math.round(sec / 60), h = Math.floor(m / 60); return h ? `${h} sa ${m % 60} dk` : `${m} dk`; }
+        let durBusy = false;
+        async function backfillDurations() {
+            if (durBusy) return; const need = []; appData.camps.forEach(c => c.videos.forEach(v => { if (v.vid && v.dur === undefined) need.push(v); }));
+            if (!need.length) return; const key = YT_API_KEY || localStorage.getItem('yks_yt_key'); if (!key) return; durBusy = true;
+            try {
+                const sec = {};
+                for (let i = 0; i < need.length; i += 50) {
+                    const r = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${need.slice(i, i + 50).map(v => v.vid).join(',')}&key=${encodeURIComponent(key)}`)).json();
+                    if (r.error) throw new Error(r.error.message);
+                    (r.items || []).forEach(it => { const m = (it.contentDetails.duration || '').match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/); if (m) sec[it.id] = (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0); });
+                }
+                need.forEach(v => { if (sec[v.vid]) v.dur = sec[v.vid]; });
+                saveData();
+            } catch (e) { } finally { durBusy = false; }
+        }
         function renderHeaderPercentage() {
-            let tv = 0, cv = 0;
-            appData.camps.forEach(c => c.videos.forEach(v => { tv++; if (v.completed) cv++; }));
-            const tp = allTopics(), td = tp.filter(x => x.t.completed).length;
-            const tot = tv + tp.length, done = cv + td, pct = tot > 0 ? done / tot * 100 : 0;
+            let tv = 0, cv = 0, ks = 0, kn = 0, unk = 0;
+            const all = []; appData.camps.forEach(c => c.videos.forEach(v => { tv++; if (v.completed) cv++; all.push(v); if (v.dur > 0) { ks += v.dur; kn++; } else unk++; }));
+            const avg = kn ? ks / kn : 0, W = v => v.dur > 0 ? v.dur : (avg || 1);
+            const tp = allTopics(), td = tp.filter(x => x.t.completed).length, tw = avg || 1;
+            let totW = tp.length * tw, doneW = td * tw, totSec = 0, doneSec = 0;
+            all.forEach(v => { const w = W(v); totW += w; if (v.completed) doneW += w; totSec += v.dur > 0 ? v.dur : avg; if (v.completed) doneSec += v.dur > 0 ? v.dur : avg; });
+            const tot = tv + tp.length, pct = totW > 0 ? doneW / totW * 100 : 0;
             document.getElementById('header-percent-val').innerText = `%${pct.toFixed(1)}`;
             document.getElementById('header-circle-pct').innerText = `${Math.round(pct)}%`;
             document.getElementById('main-percentage-title').innerText = tot ? 'Genel ilerleme' : 'Hadi başlayalım';
             const ring = document.getElementById('hero-ring'); if (ring) ring.style.strokeDashoffset = 97.4 * (1 - pct / 100);
-            document.getElementById('hero-sub').innerText = tot
-                ? `${td} / ${tp.length} konu${tv ? ` ve ${cv} / ${tv} video` : ''} tamamlandı`
+            document.getElementById('hero-sub').innerHTML = tot
+                ? `${td} / ${tp.length} konu${tv ? ` ve ${cv} / ${tv} video` : ''} tamamlandı${kn ? `<br>Video süresi: <b>${fmtHM(doneSec)}</b> izlendi / toplam <b>${fmtHM(totSec)}</b>${unk ? ` <span class="opacity-80">(${unk} videonun süresi ortalama alındı)</span>` : ''}` : (tv ? '<br><span class="opacity-80">Video süreleri alınıyor…</span>' : '')}`
                 : 'Konu sekmesinden bitirdiğin konuları tikle ya da Kamplar sekmesine bir playlist ekle.';
         }
 
@@ -1483,7 +1502,7 @@
             const lines = document.getElementById('modal-camp-videos').value.split('\n').map(x => x.trim()).filter(Boolean);
             if (!title) { alert('Lütfen kamp adı girin.'); return; }
             const pool = plFetched ? plFetched.vids.slice() : [];
-            const videos = (lines.length ? lines : ['1. Ders']).map((t, i) => { const k = pool.findIndex(p => p.title === t), o = { id: 'v_' + Date.now() + '_' + i, title: t, completed: false }; if (k >= 0) o.vid = pool.splice(k, 1)[0].vid; return o; });
+            const videos = (lines.length ? lines : ['1. Ders']).map((t, i) => { const k = pool.findIndex(p => p.title === t), o = { id: 'v_' + Date.now() + '_' + i, title: t, completed: false }; if (k >= 0) { const pv = pool.splice(k, 1)[0]; o.vid = pv.vid; if (pv.dur > 0) o.dur = pv.dur; } return o; });
             const camp = { id: 'c_' + Date.now(), title, type, videos }; if (plFetched) { camp.pl = plFetched.id; camp.url = plFetched.url; }
             appData.camps.push(camp); plFetched = null; renderPlPreview(); closeAddCampModal();
             ['modal-camp-title', 'modal-camp-videos', 'modal-pl-url'].forEach(i => document.getElementById(i).value = ''); plStatus(plDefaultMsg());
@@ -1999,7 +2018,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             S.hiddenLessons = [...new Set([...(S.hiddenLessons || []), ...(RS.hiddenLessons || [])])];
             S.hiddenTopics = S.hiddenTopics || {}; Object.keys(RS.hiddenTopics || {}).forEach(k => S.hiddenTopics[k] = [...new Set([...(S.hiddenTopics[k] || []), ...RS.hiddenTopics[k]])]);
             S.goals = uni(S.goals, RS.goals, g => g.id);
-            m.camps = uni(m.camps, r.camps, c => c.id, (x, y) => { x.videos = uni(x.videos, y.videos, v => v.id, (p, q) => { p.completed = p.completed || q.completed; }); });
+            m.camps = uni(m.camps, r.camps, c => c.id, (x, y) => { x.videos = uni(x.videos, y.videos, v => v.id, (p, q) => { p.completed = p.completed || q.completed; if (!p.dur && q.dur) p.dur = q.dur; if (!p.vid && q.vid) p.vid = q.vid; }); });
             m.todayTasks = uni(m.todayTasks, r.todayTasks, t => t.id, (x, y) => { x.completed = x.completed || y.completed; });
             Object.keys(m.weekly || {}).forEach(d => { m.weekly[d] = uni(m.weekly[d], (r.weekly || {})[d], t => t.id, (x, y) => { x.completed = x.completed || y.completed; }); });
             m.curriculum = uni(m.curriculum.filter(c => !S.hiddenLessons.includes(c.lesson)), (r.curriculum || []).filter(c => !S.hiddenLessons.includes(c.lesson)), c => c.lesson, (x, y) => {
@@ -2119,7 +2138,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
         window.onload = function() {
             loadData(); takeDailySnapshot();
             updateAllViews();
-            renderSyncCard(); renderGHeader(); restoreTimer(); initPullToRefresh(); syncPull(); gPull(); gPollLoop();
+            renderSyncCard(); renderGHeader(); restoreTimer(); initPullToRefresh(); syncPull(); gPull(); gPollLoop(); setTimeout(backfillDurations, 1500);
             if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
             if (document.addEventListener) {
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncPull(); gPull(); } else { const c = gcfg(); if (c && c.on && c.dirty) { clearTimeout(gTimer); gPush(); } } });
