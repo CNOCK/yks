@@ -38,6 +38,8 @@
         .spark:nth-child(3n+2) { background: #6366f1; } .spark:nth-child(3n) { background: #f59e0b; }
         @keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(4px) scale(1) } 100% { opacity: 0; transform: rotate(var(--a)) translateX(30px) scale(.4) } }
         @media (prefers-reduced-motion: reduce) { .spark { display: none; } }
+        .confetti { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: confFall 2s ease-in forwards; }
+        @keyframes confFall { to { transform: translate(var(--dx), 105vh) rotate(720deg); opacity: .9 } }
         .wkbar { transition: transform .15s ease; } .wkbar:active { transform: scaleY(.97); }
         .task-pop input[type=checkbox] { animation: boxPop .5s ease-out; }
         @media (prefers-reduced-motion: reduce) { .task-pop, .task-pop input[type=checkbox] { animation: none; } }
@@ -591,13 +593,13 @@
             const D = { qlog: [], weekHistory: {}, activity: [], reviews: [], denemeler: [], wrongs: [], settings: { tyt: '2027-06-19', goals: [] } };
             Object.keys(D).forEach(k => { if (!appData[k]) appData[k] = D[k]; });
             const S = appData.settings;
-            if (S.lastOpen !== today()) { if (S.lastOpen) appData.todayTasks = appData.todayTasks.filter(t => !t.completed).map(t => ({ ...t, late: true })); S.lastOpen = today(); }
+            if (S.lastOpen !== today()) { if (S.lastOpen) { appData.todayTasks = appData.todayTasks.filter(t => !t.completed).map(t => ({ ...t, late: true })); carryLateWeekly(S); } S.lastOpen = today(); }
             if (!S.goals) { S.goals = []; if (S.goalName || S.goalScore) S.goals.push({ id: 'g_old', uni: '', dept: S.goalName || 'Hedef', score: S.goalScore, rank: '' }); }
             const mon = mondayOf(today());
             if (!S.weekStart) S.weekStart = mon;
             else if (S.weekStart !== mon) {
                 let done = 0, total = 0;
-                Object.keys(appData.weekly || {}).forEach(k => { appData.weekly[k].forEach(t => { total++; if (t.completed) done++; t.completed = false; t.doneOn = null; }); appData.weekly[k] = appData.weekly[k].filter(t => !t.fromToday); });
+                Object.keys(appData.weekly || {}).forEach(k => { appData.weekly[k].forEach(t => { if (!t.fromToday) { total++; if (t.completed) done++; } t.completed = false; t.doneOn = null; t.carried = false; t.counted = null; }); appData.weekly[k] = appData.weekly[k].filter(t => !t.fromToday); });
                 appData.weekHistory[S.weekStart] = { done, total }; S.weekStart = mon;
             }
             const L = appData.studyLogs || (appData.studyLogs = {});
@@ -630,6 +632,57 @@
         }
 
         // Hassas Yüzde (%80.42 formatı)
+        function allVidAvg() { let t = 0, n = 0; appData.camps.forEach(c => c.videos.forEach(v => { if (v.dur > 0) { t += v.dur; n++; } })); return n ? t / n : 0; }
+        function campTime(camp, avg) {
+            let tot = 0, done = 0, totW = 0, doneW = 0;
+            camp.videos.forEach(v => { const w = v.dur > 0 ? v.dur : (avg || 1); totW += w; if (v.completed) doneW += w; const sc = v.dur > 0 ? v.dur : avg; tot += sc; if (v.completed) done += sc; });
+            return { tot, done, totW, doneW, known: camp.videos.some(v => v.dur > 0) };
+        }
+        function videoPace() {
+            const map = {}; appData.camps.forEach(c => c.videos.forEach(v => { if (v.dur > 0) map[c.title + ': ' + v.title] = v.dur; }));
+            const ds = [...Array(7)].map((_, i) => addDays(today(), -i)), set = new Set(ds);
+            let sec = 0; (appData.activity || []).forEach(a => { if (a.type === 'video' && set.has(a.d) && map[a.text]) sec += map[a.text]; });
+            if (sec > 0) return { sec: sec / 7, by: 'video' };
+            const m = ds.reduce((a, d) => a + dayLog(d).total, 0); return m > 0 ? { sec: m * 60 / 7, by: 'study' } : null;
+        }
+        function etaText(rem) { const p = videoPace(); if (!p || rem <= 0) return ''; return `yaklaşık ${Math.max(1, Math.ceil(rem / p.sec))} günde biter (${p.by === 'video' ? 'son 7 gün video hızınla' : 'çalışma ortalamanla'})`; }
+        function streakInfo() {
+            const goal = appData.settings.dailyGoal || 240, days = appData.studyLogs.days || {}, hit = d => (days[d] && days[d].total || 0) >= goal;
+            let s = 0, d = today(); if (!hit(d)) d = addDays(d, -1); while (hit(d) && s < 2000) { s++; d = addDays(d, -1); }
+            const ks = Object.keys(days).filter(hit).sort(); let best = 0, run = 0, prev = null;
+            ks.forEach(k => { run = prev && addDays(prev, 1) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; });
+            return { s, best, todayHit: hit(today()) };
+        }
+        function streakHtml() {
+            const { s, best, todayHit } = streakInfo();
+            return `<div class="text-xs font-bold mt-0.5 flex items-center gap-1 ${s > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-400'}"><i data-lucide="flame" class="w-3.5 h-3.5"></i>${s > 0 ? s + ' gün seri' : 'Seri için bugün hedefe ulaş'}${s > 0 && !todayHit ? ' · bugün bitirirsen ' + (s + 1) : ''}${best > s ? ' · en iyi ' + best : ''}</div>`;
+        }
+        function winSound() { if (!soundOn()) return; try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; _ac = _ac || new A(); if (_ac.state === 'suspended') _ac.resume(); const t0 = _ac.currentTime; [523, 659, 784, 1046].forEach((f, i) => { const o = _ac.createOscillator(), g = _ac.createGain(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(_ac.destination); const t = t0 + i * 0.11; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.start(t); o.stop(t + 0.4); }); } catch (e) { } }
+        function celebrate() {
+            toast('Bugünün planı tamam, harikasın!'); winSound();
+            if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const box = document.createElement('div'); box.className = 'fixed inset-0 z-[75] pointer-events-none overflow-hidden'; const cols = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#0ea5e9'];
+            for (let i = 0; i < 44; i++) { const c = document.createElement('i'); c.className = 'confetti'; c.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % 5]};animation-delay:${Math.random() * 0.4}s;animation-duration:${1.6 + Math.random() * 1.2}s;--dx:${(Math.random() - 0.5) * 160}px;transform:rotate(${Math.random() * 360}deg)`; box.appendChild(c); }
+            document.body.appendChild(box); setTimeout(() => box.remove(), 3200);
+        }
+        function checkAllDone() { const it = todayItems(), S = appData.settings; if (it.length >= 2 && it.every(i => i.t.completed) && S.celebDay !== today()) { S.celebDay = today(); celebrate(); saveData(); } }
+        function videoMinOn() { return !!appData.settings.videoMin; }
+        function setVideoMin(on) { appData.settings.videoMin = !!on; saveData(); renderSyncCard(true); }
+        function lessonOfCamp(camp) { const n = x => x.toLocaleLowerCase('tr').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); const c = appData.curriculum.find(c => c.category === camp.type && n(camp.title).includes(n(c.lesson).replace(/^(tyt|ayt) /, ''))); return c ? c.lesson : camp.title; }
+        function carryLateWeekly(S) {
+            const ws = S.weekStart || mondayOf(S.lastOpen), td = today(), have = new Set(appData.todayTasks.map(t => t.title)); let n = 0;
+            DAYS_TR.forEach((dn, i) => {
+                const d = addDays(ws, i); if (d < S.lastOpen || d >= td) return;
+                (appData.weekly[dn] || []).forEach(t => {
+                    if (t.completed || t.fromToday || t.carried || have.has(t.title)) return; t.carried = true; have.add(t.title); n++;
+                    appData.todayTasks.push({ id: 'c_' + t.id, title: t.title, completed: false, late: true, srcW: t.id, ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}) });
+                });
+            });
+            if (n) setTimeout(() => toast(n + ' yapılmamış haftalık görev bugüne "Gecikmiş" olarak taşındı.'), 1500);
+        }
+        function checkDayChange() { const S = appData.settings; if (S && S.lastOpen && S.lastOpen !== today()) { mergeMissingLessons(); saveData(); } }
+        setInterval(checkDayChange, 30000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDayChange(); });
         function fmtHM(sec) { const m = Math.round(sec / 60), h = Math.floor(m / 60); return h ? `${h} sa ${m % 60} dk` : `${m} dk`; }
         let durBusy = false;
         async function backfillDurations() {
@@ -659,7 +712,7 @@
             document.getElementById('main-percentage-title').innerText = tot ? 'Genel ilerleme' : 'Hadi başlayalım';
             const ring = document.getElementById('hero-ring'); if (ring) ring.style.strokeDashoffset = 97.4 * (1 - pct / 100);
             document.getElementById('hero-sub').innerHTML = tot
-                ? `${td} / ${tp.length} konu${tv ? ` ve ${cv} / ${tv} video` : ''} tamamlandı${kn ? `<br>Video süresi: <b>${fmtHM(doneSec)}</b> izlendi / toplam <b>${fmtHM(totSec)}</b>${unk ? ` <span class="opacity-80">(${unk} videonun süresi ortalama alındı)</span>` : ''}` : (tv ? '<br><span class="opacity-80">Video süreleri alınıyor…</span>' : '')}`
+                ? `${td} / ${tp.length} konu${tv ? ` ve ${cv} / ${tv} video` : ''} tamamlandı${kn ? `<br>Video süresi: <b>${fmtHM(doneSec)}</b> izlendi / toplam <b>${fmtHM(totSec)}</b>${unk ? ` <span class="opacity-80">(${unk} videonun süresi ortalama alındı)</span>` : ''}${totSec - doneSec > 60 && etaText(totSec - doneSec) ? `<br>Kalan <b>${fmtHM(totSec - doneSec)}</b> · <span class="opacity-90">${etaText(totSec - doneSec)}</span>` : ''}` : (tv ? '<br><span class="opacity-80">Video süreleri alınıyor…</span>' : '')}`
                 : 'Konu sekmesinden bitirdiğin konuları tikle ya da Kamplar sekmesine bir playlist ekle.';
         }
 
@@ -691,11 +744,12 @@
                 if (navigator.vibrate) navigator.vibrate(12);
             } catch (e) { }
         }
-        function afterTaskToggle(t) {
+        function afterTaskToggle(t, pid) {
             // Video görevi: playlistteki videoyu da aynı duruma getir (konu tiki ve tekrarlar da oradan gelir)
             const f = videoOf(t);
-            if (t.completed) { tickSound(); popKey = t.id || t.title; setTimeout(() => { popKey = null; }, 900); }
+            if (t.completed) { tickSound(); popKey = pid || t.id || t.title; setTimeout(() => { popKey = null; }, 900); }
             if (f && f.v.completed !== t.completed) toggleCampVideo(f.camp.id, f.v.id);
+            if (t.completed) setTimeout(checkAllDone, 500);
         }
         function todayRowHtml(it, compact) {
             const t = it.t, link = taskLink(t), w = it.src === 'weekly';
@@ -762,7 +816,7 @@
             appData.camps.forEach(camp => {
                 const totalV = camp.videos.length;
                 const compV = camp.videos.filter(v => v.completed).length;
-                const pct = totalV > 0 ? Math.round((compV / totalV) * 100) : 0;
+                const ct = campTime(camp, allVidAvg()), pct = totalV > 0 ? Math.round((ct.known ? ct.doneW / ct.totW : compV / totalV) * 100) : 0;
                 const nextUnwatched = camp.videos.find(v => !v.completed);
 
                 const card = document.createElement('div');
@@ -773,7 +827,7 @@
                         <div class="flex items-start space-x-2 min-w-0">
                             <input type="checkbox" ${v.completed ? 'checked' : ''} onchange="toggleCampVideo('${camp.id}', '${v.id}')" class="w-3.5 h-3.5 text-indigo-600 rounded cursor-pointer">
                             <span class="${v.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} line-clamp-2 break-words" title="${esc(v.title)}">${v.vid ? `<a href="https://www.youtube.com/watch?v=${v.vid}${camp.pl ? '&list=' + camp.pl : ''}" target="_blank" rel="noopener" class="hover:underline">${esc(v.title)}</a>` : esc(v.title)}</span>
-                        </div>
+                        </div>${v.dur > 0 ? `<span class="shrink-0 ml-2 text-[10px] font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap">${fmtHM(v.dur)}</span>` : ''}
                     </div>
                 `).join('');
 
@@ -791,8 +845,8 @@
                         </div>
                         <div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 font-semibold mb-3">
                             <span>İlerleme: %${pct}</span>
-                            <span>${compV} / ${totalV} Video</span>
-                        </div>
+                            <span>${compV} / ${totalV} Video${ct.known ? ' · ' + fmtHM(ct.done) + ' / ' + fmtHM(ct.tot) : ''}</span>
+                        </div>${ct.known && ct.tot - ct.done > 0 ? `<div class="text-[11px] font-semibold text-slate-700 dark:text-slate-300 -mt-1 mb-3">Kalan ${fmtHM(ct.tot - ct.done)}${etaText(ct.tot - ct.done) ? ' · ' + etaText(ct.tot - ct.done) : ''}</div>` : ''}
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800">
                             ${nextUnwatched ? `<div class="text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Sıradaki video</div><div class="text-sm font-semibold text-slate-900 dark:text-slate-100 line-clamp-2 break-words">${nextUnwatched.vid ? `<a href="https://www.youtube.com/watch?v=${nextUnwatched.vid}${camp.pl ? '&list=' + camp.pl : ''}" target="_blank" rel="noopener" class="hover:underline">${esc(nextUnwatched.title)}</a>` : esc(nextUnwatched.title)}</div>` : '<div class="text-sm font-bold text-emerald-700 dark:text-emerald-400">Hepsi izlendi. Tebrikler!</div>'}
                         </div>
@@ -858,17 +912,20 @@
             });
         }
 
-        function toggleWeeklyTask(day, index) {
+        function toggleWeeklyTask(day, index, pid) {
+            const s0 = pid ? null : JSON.stringify(appData), tn = DAYS_TR[(new Date().getDay() + 6) % 7];
             const t = appData.weekly[day][index]; t.completed = !t.completed; t.doneOn = t.completed ? today() : null;
-            if (t.completed && day !== DAYS_TR[(new Date().getDay() + 6) % 7]) toast('Bugün (' + DAYS_TR[(new Date().getDay() + 6) % 7] + ') yapıldı olarak takvime yazıldı.');
             if (!videoOf(t)) t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
-            afterTaskToggle(t);
+            afterTaskToggle(t, pid);
+            let extra = '';
             if (t.kind === 'solve' && t.n) {
                 const L = dayRec(today()); L.ql = L.ql || {};
-                if (t.completed && !t.counted) { L.q = (L.q || 0) + t.n; L.ql[t.lesson] = (L.ql[t.lesson] || 0) + t.n; t.counted = today(); toast(t.n + ' soru bugünkü sayına eklendi.'); }
+                if (t.completed && !t.counted) { L.q = (L.q || 0) + t.n; L.ql[t.lesson] = (L.ql[t.lesson] || 0) + t.n; t.counted = today(); extra = ' · ' + t.n + ' soru bugüne eklendi'; }
                 else if (!t.completed && t.counted) { const R = dayRec(t.counted); R.ql = R.ql || {}; R.q = Math.max(0, (R.q || 0) - t.n); R.ql[t.lesson] = Math.max(0, (R.ql[t.lesson] || 0) - t.n); t.counted = null; }
             }
             saveData(); if (typeof dayEd !== 'undefined' && dayEd.day === day && !document.getElementById('day-editor').classList.contains('hidden')) renderDayPlan();
+            if (t.completed && s0) toastUndo((day !== tn ? 'Bugün (' + tn + ') yapıldı olarak yazıldı' : 'Görev tamamlandı') + extra + '.', s0);
+            else if (t.completed && extra) toast(extra.slice(3) + '.');
         }
 
         function deleteWeeklyTask(day, index) {
@@ -1168,7 +1225,7 @@
             const dist = {}; week.forEach(d => { const o = dayLog(d).lessons || {}; Object.keys(o).forEach(k => dist[k] = (dist[k] || 0) + o[k]); });
             const dk = Object.keys(dist).sort((a, b) => dist[b] - dist[a]), dmx = Math.max(1, ...dk.map(k => dist[k]));
             const lessonDist = dk.length ? `<div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2"><div class="text-xs font-bold text-slate-800 dark:text-slate-200">Derslere göre (son 7 gün)</div>${dk.map(k => `<div class="flex items-center gap-2 text-xs"><span class="w-24 shrink-0 font-semibold text-slate-700 dark:text-slate-300 truncate flex items-center gap-1.5"><i class="w-2 h-2 rounded-full shrink-0" style="background:${getLessonTheme(k).accent}"></i>${esc(k)}</span><div class="flex-1 h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${dist[k] / dmx * 100}%;background:${getLessonTheme(k).accent}"></div></div><span class="w-14 text-right font-bold text-slate-800 dark:text-slate-200">${dist[k] >= 60 ? (dist[k] / 60).toFixed(1) + ' sa' : dist[k] + ' dk'}</span></div>`).join('')}</div>` : '';
-            const goalCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Günlük Hedef</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Son 7 günde ${hit} gün tuttu</span></div><div class="flex justify-between text-sm font-bold text-slate-900 dark:text-slate-100"><span>${tm} dk / ${goal} dk</span><span class="${tm >= goal ? 'text-emerald-700 dark:text-emerald-300' : 'text-indigo-700 dark:text-indigo-300'}">%${Math.min(100, Math.round(tm / goal * 100))}</span></div><div class="h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="${tm >= goal ? 'bg-emerald-600' : 'bg-indigo-600'} h-full transition-all" style="width:${Math.min(100, tm / goal * 100)}%"></div></div>${chips(today(), 'study')}<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">Hedef (dk)<input type="number" min="30" step="30" value="${goal}" onchange="appData.settings.dailyGoal=Math.max(30,+this.value||240);saveData()" class="${INP} !w-24"></label></div>`;
+            const goalCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><div><h3 class="font-bold text-lg">Günlük Hedef</h3>${streakHtml()}</div><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Son 7 günde ${hit} gün tuttu</span></div><div class="flex justify-between text-sm font-bold text-slate-900 dark:text-slate-100"><span>${tm} dk / ${goal} dk</span><span class="${tm >= goal ? 'text-emerald-700 dark:text-emerald-300' : 'text-indigo-700 dark:text-indigo-300'}">%${Math.min(100, Math.round(tm / goal * 100))}</span></div><div class="h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="${tm >= goal ? 'bg-emerald-600' : 'bg-indigo-600'} h-full transition-all" style="width:${Math.min(100, tm / goal * 100)}%"></div></div>${chips(today(), 'study')}<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">Hedef (dk)<input type="number" min="30" step="30" value="${goal}" onchange="appData.settings.dailyGoal=Math.max(30,+this.value||240);saveData()" class="${INP} !w-24"></label></div>`;
             const q0 = appData.curriculum[0], qCard = `<div class="${CARD} space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold text-lg">Çözülen Soru</h3><span class="text-xs font-bold text-slate-700 dark:text-slate-300">Bugün ${qNow} · 7 gün ${qWeek}</span></div>
                 <select id="q-lesson" onchange="qTopics()" class="${INP} font-bold">${appData.curriculum.map(c => `<option>${esc(c.lesson)}</option>`).join('')}</select>
                 <select id="q-topic" class="${INP}"><option value="">Konu seç (isteğe bağlı)</option>${q0 ? q0.topics.map(t => `<option>${esc(t.name)}</option>`).join('') : ''}</select>
@@ -1176,7 +1233,7 @@
                 <button onclick="addQuestions()" class="${BTN} w-full">Soru Ekle</button>${chips(today(), 'q')}</div>`;
             const wkS = mon => { const ds = [...Array(7)].map((_, i) => addDays(mon, i)), ql = (appData.qlog || []).filter(x => ds.includes(x.d)), c = ql.reduce((a, x) => a + x.c, 0), w = ql.reduce((a, x) => a + x.w, 0);
                 return { m: ds.reduce((a, d) => a + dayLog(d).total, 0), q: ds.reduce((a, d) => a + (dayLog(d).q || 0), 0), hit: ds.filter(d => dayLog(d).total >= goal).length, acc: c + w ? c / (c + w) * 100 : null, tp: (appData.activity || []).filter(a => a.type === 'topic' && ds.includes(a.d)).length }; };
-            const m0 = mondayOf(today()), m1 = addDays(m0, -7), A = wkS(m0), B = wkS(m1), wt = Object.values(appData.weekly).flat(), wd = wt.filter(t => t.completed).length, H = appData.weekHistory[m1];
+            const m0 = mondayOf(today()), m1 = addDays(m0, -7), A = wkS(m0), B = wkS(m1), wt = Object.values(appData.weekly).flat().filter(t => !t.fromToday), wd = wt.filter(t => t.completed).length, H = appData.weekHistory[m1];
             const dl = (a, b, f = x => x) => b == null || a == null ? '' : `<span class="${a >= b ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'} font-bold">${a >= b ? '▲' : '▼'}</span>`;
             const row = (l, a, b, f = x => x) => `<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50"><div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">${l}</div><div class="text-lg font-black text-slate-900 dark:text-slate-100">${a == null ? '-' : f(a)} ${dl(a, b)}</div><div class="text-[11px] font-medium text-slate-600 dark:text-slate-400">geçen hafta ${b == null ? '-' : f(b)}</div></div>`;
             const weekCard = `<div class="${CARD}"><h3 class="font-bold text-lg mb-3">Haftalık Özet <span class="text-xs font-medium text-slate-600 dark:text-slate-400">(bu hafta, geçen haftayla)</span></h3><div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
@@ -1299,11 +1356,13 @@
             if (n === 2 && !skip) { if (!v('ob-dept').trim() || !v('ob-score').trim()) { toast('Bölüm ve puanı gir ya da "Sonra" de.'); return; } st.goals.push({ id: 'g_' + Date.now(), uni: v('ob-uni').trim(), dept: v('ob-dept').trim(), score: v('ob-score').trim(), rank: '' }); }
             st.obStep = n + 1; saveData();
         }
+        function toastBox() { let b = document.getElementById('toasts'); if (!b) { b = document.createElement('div'); b.id = 'toasts'; b.className = 'fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 w-[90%] max-w-md pointer-events-none'; document.body.appendChild(b); } return b; }
         function toastUndo(msg, snap) {
-            const d = document.createElement('div'); d.className = 'fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] pl-4 pr-2 py-2 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold shadow-lg max-w-[92%] flex items-center gap-3';
+            document.querySelectorAll('#toasts [data-undo]').forEach(x => x.remove());
+            const d = document.createElement('div'); d.dataset.undo = '1'; d.className = 'pointer-events-auto pl-4 pr-2 py-2 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold shadow-lg max-w-full flex items-center gap-3';
             const sp = document.createElement('span'); sp.innerText = msg; const b = document.createElement('button');
-            b.className = 'px-3 py-1.5 rounded-xl bg-indigo-500 text-white text-xs font-bold active:scale-95'; b.innerText = 'Geri al';
-            b.onclick = () => { d.remove(); restoreSnap(snap); toast('Geri alındı.'); }; d.append(sp, b); document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
+            b.className = 'px-3 py-1.5 rounded-xl bg-indigo-500 text-white text-xs font-bold active:scale-95 shrink-0'; b.innerText = 'Geri al';
+            b.onclick = () => { d.remove(); restoreSnap(snap); toast('Geri alındı.'); }; d.append(sp, b); toastBox().appendChild(d); setTimeout(() => d.remove(), 6000);
         }
         function restoreSnap(snap) { appData = typeof snap === 'string' ? JSON.parse(snap) : snap; mergeMissingLessons(); saveData(); }
         function undoable(msg, fn) { const snap = JSON.stringify(appData); fn(); toastUndo(msg, snap); }
@@ -1324,13 +1383,15 @@
             appData = snap; mergeMissingLessons(); saveData(); renderSyncCard(true); toastUndo(d + ' tarihli kayda dönüldü.', cur);
         }
         function toast(msg) {
-            const d = document.createElement('div'); d.className = 'fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold shadow-lg max-w-[90%]';
-            d.innerText = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
+            const d = document.createElement('div'); d.className = 'pointer-events-auto px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold shadow-lg max-w-full text-center';
+            d.innerText = msg; toastBox().appendChild(d); setTimeout(() => d.remove(), 3500);
         }
         function toggleCampVideo(campId, videoId) {
             const camp = appData.camps.find(c => c.id === campId), v = camp && camp.videos.find(x => x.id === videoId); if (!v) return;
             v.completed = !v.completed;
             v.completed ? logAct('video', `${camp.title}: ${v.title}`) : unlogAct('video', `${camp.title}: ${v.title}`);
+            if (v.completed && videoMinOn() && v.dur > 0 && !v.logged) { const m = Math.max(1, Math.round(v.dur / 60)), k = lessonOfCamp(camp), L = dayRec(today()); L.total += m; L.lessons[k] = (L.lessons[k] || 0) + m; v.logged = { d: today(), k, m }; }
+            if (!v.completed && v.logged) { const R = dayRec(v.logged.d), k = v.logged.k; R.total = Math.max(0, R.total - v.logged.m); R.lessons[k] = Math.max(0, (R.lessons[k] || 0) - v.logged.m); if (!R.lessons[k]) delete R.lessons[k]; v.logged = null; }
             const linked = t => { const f = videoOf(t); return f && f.v === v; };
             appData.todayTasks.forEach(t => { if (linked(t)) t.completed = v.completed; });
             Object.values(appData.weekly).forEach(a => a.forEach(t => { if (t.kind !== 'solve' && linked(t)) t.completed = v.completed; }));
@@ -1426,11 +1487,17 @@
         function unlogAct(type, text) { const a = appData.activity || []; for (let i = a.length - 1; i >= 0; i--) if (a[i].d === today() && a[i].type === type && a[i].text === text) { a.splice(i, 1); break; } }
         function toggleTodayTask(id) {
             const t = appData.todayTasks.find(x => x.id === id); if (!t) return;
+            const s0 = JSON.stringify(appData);
             t.completed = !t.completed;
-            if (!videoOf(t)) t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
-            mirrorToWeekly(t);
-            afterTaskToggle(t); saveData();
-            if (t.completed && t.late) toast('Gecikmiş görev bugüne (' + DAYS_TR[(new Date().getDay() + 6) % 7] + ') yazıldı.');
+            let o = null;
+            if (t.srcW) Object.keys(appData.weekly).forEach(d => appData.weekly[d].forEach((x, i) => { if (x.id === t.srcW) o = { day: d, idx: i, x }; }));
+            if (o) { if (o.x.completed !== t.completed) toggleWeeklyTask(o.day, o.idx, t.id); else saveData(); }
+            else {
+                if (!videoOf(t)) t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
+                mirrorToWeekly(t);
+                afterTaskToggle(t); saveData();
+            }
+            if (t.completed) toastUndo(t.late ? 'Gecikmiş görev bugüne (' + DAYS_TR[(new Date().getDay() + 6) % 7] + ') yazıldı.' : 'Görev tamamlandı.', s0);
         }
         // Bugün planında yapılan görev, yapıldığı günün haftalık kartında da tikli görünür
         function mirrorToWeekly(t) {
@@ -1604,7 +1671,8 @@
             const camp = cp && appData.camps.find(c => c.id === cp.cid), list = document.getElementById('cp-list');
             if (!camp || !list) { cp = null; return; }
             const n = x => x.toLocaleLowerCase('tr'), q = n(cp.q || ''), done = camp.videos.filter(v => v.completed).length;
-            document.getElementById('cp-sub').innerText = `${done} / ${camp.videos.length} video izlendi (%${camp.videos.length ? Math.round(done / camp.videos.length * 100) : 0})`;
+            const ct = campTime(camp, allVidAvg());
+            document.getElementById('cp-sub').innerText = `${done} / ${camp.videos.length} video izlendi (%${camp.videos.length ? Math.round((ct.known ? ct.doneW / ct.totW : done / camp.videos.length) * 100) : 0})${ct.known ? ' · ' + fmtHM(ct.done) + ' / ' + fmtHM(ct.tot) : ''}`;
             const rows = camp.videos.map((v, i) => ({ v, i })).filter(({ v }) => (!q || n(v.title).includes(q)) && (cp.f === 'all' || (cp.f === 'done') === !!v.completed));
             const sc = list.scrollTop;
             list.innerHTML = rows.map(({ v, i }) => `<div class="flex gap-3 p-3 rounded-2xl border ${v.completed ? 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50'}">
@@ -1612,7 +1680,7 @@
                 <div class="min-w-0 flex-1 space-y-2">
                     <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" ${v.completed ? 'checked' : ''} onchange="toggleCampVideo('${camp.id}','${v.id}')" class="w-4 h-4 mt-0.5 shrink-0"><span class="text-sm break-words ${v.completed ? 'line-through text-slate-500' : 'font-semibold text-slate-900 dark:text-slate-100'}"><span class="text-slate-600 dark:text-slate-400 font-bold">${i + 1}.</span> ${esc(v.title)}</span></label>
                     <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
-                        ${v.vid ? `<a href="https://www.youtube.com/watch?v=${v.vid}${camp.pl ? '&list=' + camp.pl : ''}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">YouTube'da aç</a>` : ''}
+                        ${v.dur > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">${fmtHM(v.dur)}</span>` : ''}${v.vid ? `<a href="https://www.youtube.com/watch?v=${v.vid}${camp.pl ? '&list=' + camp.pl : ''}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">YouTube'da aç</a>` : ''}
                         <button onclick="sendVideoToToday('${camp.id}','${v.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Bugüne ekle</button>
                         <button onclick="sendVideoToWeekly('${camp.id}','${v.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200">Haftalığa</button>
                     </div></div></div>`).join('') || '<div class="text-sm text-slate-600 dark:text-slate-400 text-center py-10">Eşleşen video yok.</div>';
@@ -1916,6 +1984,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                         <details class="text-xs"><summary class="cursor-pointer font-bold text-indigo-800 dark:text-indigo-300">Geçmişe dön (son 7 gün)</summary><div class="mt-2 space-y-1.5">${listSnaps().length ? listSnaps().map(x => `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-800"><span class="font-semibold">${esc(x.d)} başı</span><button onclick="restoreDay('${esc(x.d)}')" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg font-bold active:scale-95">Bu kayda dön</button></div>`).join('') : '<p class="font-medium text-slate-600 dark:text-slate-400">Henüz otomatik yedek yok. Uygulamayı her gün ilk açtığında bir tane alınır.</p>'}<p class="text-[11px] text-slate-600 dark:text-slate-400">Dönersen şu anki durum silinmez; "Geri al" ile geri gelebilirsin. Soru fotoğrafları yedeğe girmez, ama mevcut fotoğraflar korunur.</p></div></details></div>
                     <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"><div class="font-bold">Görünüm ve hatırlatma</div>
                         <div class="flex items-center gap-2 text-xs font-semibold">Yazı boyutu:${[['s','Küçük'],['m','Normal'],['l','Büyük']].map(([k,l]) => `<button onclick="setFontSize('${k}')" class="px-3 py-1.5 rounded-lg font-bold ${fontSize() === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}</div>
+                        <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">Video tiki çalışma süresine yazılsın:${[[1, 'Açık'], [0, 'Kapalı']].map(([k, l]) => `<button onclick="setVideoMin(${k})" class="px-3 py-1.5 rounded-lg font-bold ${(videoMinOn() ? 1 : 0) === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}<span class="w-full text-[11px] font-medium text-slate-600 dark:text-slate-400">Açıksa izlediğin videonun süresi o güne ve dersine eklenir. Kronometreyi de aynı videoda çalıştırırsan çift sayılır.</span></div>
                         <div class="flex items-center gap-2 text-xs font-semibold">Tik sesi:${[[1, 'Açık'], [0, 'Kapalı']].map(([k, l]) => `<button onclick="setSound(${k})" class="px-3 py-1.5 rounded-lg font-bold ${(soundOn() ? 1 : 0) === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}</div>
                         <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">Günlük hatırlatma<input id="rem-time" type="time" value="20:00" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><button onclick="downloadReminder()" class="${btn2}">Takvime ekle (.ics)</button></div></div>
                     <div class="pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 space-y-1"><div class="font-bold text-xs text-slate-800 dark:text-slate-200">Gizlilik</div>
@@ -2032,7 +2101,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             S.goals = uni(S.goals, RS.goals, g => g.id);
             m.camps = uni(m.camps, r.camps, c => c.id, (x, y) => { x.videos = uni(x.videos, y.videos, v => v.id, (p, q) => { p.completed = p.completed || q.completed; if (!p.dur && q.dur) p.dur = q.dur; if (!p.vid && q.vid) p.vid = q.vid; }); });
             m.todayTasks = uni(m.todayTasks, r.todayTasks, t => t.id, (x, y) => { x.completed = x.completed || y.completed; });
-            Object.keys(m.weekly || {}).forEach(d => { m.weekly[d] = uni(m.weekly[d], (r.weekly || {})[d], t => t.id, (x, y) => { x.completed = x.completed || y.completed; }); });
+            Object.keys(m.weekly || {}).forEach(d => { m.weekly[d] = uni(m.weekly[d], (r.weekly || {})[d], t => t.id, (x, y) => { x.completed = x.completed || y.completed; if (!x.doneOn && y.doneOn) x.doneOn = y.doneOn; x.carried = x.carried || y.carried; }); });
             m.curriculum = uni(m.curriculum.filter(c => !S.hiddenLessons.includes(c.lesson)), (r.curriculum || []).filter(c => !S.hiddenLessons.includes(c.lesson)), c => c.lesson, (x, y) => {
                 x.topics = uni(x.topics, y.topics, t => t.name, (p, q) => { p.completed = p.completed || q.completed; p.flag = p.flag || q.flag; p.note = p.note || q.note; });
             });
