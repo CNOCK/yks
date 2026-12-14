@@ -761,11 +761,25 @@
                 <ul class="text-xs font-semibold text-slate-800 dark:text-slate-200 space-y-1 list-disc pl-4">${adv.map(a => `<li>${a}</li>`).join('')}</ul></div>`;
         }
 
-        const BADGES = [['first', 'İlk adım', 'İlk çalışma kaydı', 'min', 1], ['h10', '10 saat', 'Toplam 10 saat çalış', 'min', 600], ['h50', '50 saat', 'Toplam 50 saat çalış', 'min', 3000], ['h100', '100 saat', 'Toplam 100 saat çalış', 'min', 6000],
-            ['s3', '3 gün seri', 'Hedefi 3 gün üst üste tuttur', 'best', 3], ['s7', '7 gün seri', 'Hedefi 7 gün üst üste tuttur', 'best', 7], ['s30', '30 gün seri', 'Hedefi 30 gün üst üste tuttur', 'best', 30],
-            ['q100', '100 soru', 'Toplam 100 soru çöz', 'q', 100], ['q1k', '1000 soru', 'Toplam 1000 soru çöz', 'q', 1000], ['q5k', '5000 soru', 'Toplam 5000 soru çöz', 'q', 5000],
-            ['v10', '10 video', '10 video bitir', 'vids', 10], ['v50', '50 video', '50 video bitir', 'vids', 50], ['v200', '200 video', '200 video bitir', 'vids', 200],
-            ['t10', '10 konu', '10 konu bitir', 'tops', 10], ['t50', '50 konu', '50 konu bitir', 'tops', 50], ['e1', 'İlk deneme', 'İlk denemeni kaydet', 'ex', 1], ['e10', '10 deneme', '10 deneme kaydet', 'ex', 10]];
+        // [id, ad, açıklama, ölçüt, hedef, simge, seviye(0 bronz,1 gümüş,2 altın), ipucu]
+        const BADGES = [['first', 'İlk adım', 'İlk çalışma kaydını girdin', 'min', 1, 'footprints', 0, 'Kronometreyi çalıştır ya da takvimden bir çalışma süresi ekle.'],
+            ['h10', '10 saat', 'Toplam 10 saat çalış', 'min', 600, 'timer', 0, 'Kronometreyle ya da takvimden süre gir; video tiki süresini de saymak için ayarı aç.'],
+            ['h50', '50 saat', 'Toplam 50 saat çalış', 'min', 3000, 'hourglass', 1, 'Her gün düzenli çalışmak en hızlı yoldur.'],
+            ['h100', '100 saat', 'Toplam 100 saat çalış', 'min', 6000, 'trophy', 2, 'Günde 2 saat çalışırsan yaklaşık 50 günde yüz saate ulaşırsın.'],
+            ['s3', '3 gün seri', 'Günlük hedefi 3 gün üst üste tutturdun', 'best', 3, 'flame', 0, 'Günlük hedefini üst üste tamamla; bir gün atlarsan seri sıfırlanır.'],
+            ['s7', '7 gün seri', 'Günlük hedefi 7 gün üst üste tutturdun', 'best', 7, 'zap', 1, 'Bir hafta boyunca her gün hedefini tamamla.'],
+            ['s30', '30 gün seri', 'Günlük hedefi 30 gün üst üste tutturdun', 'best', 30, 'rocket', 2, 'Bir ay boyunca her gün hedefini tamamla. Gerçek disiplin bu.'],
+            ['q100', '100 soru', 'Toplam 100 soru çöz', 'q', 100, 'pencil', 0, 'Soru çözümü görevlerini tikle ya da takvimden soru sayısı ekle.'],
+            ['q1k', '1000 soru', 'Toplam 1000 soru çöz', 'q', 1000, 'target', 1, 'Her gün biraz soru çözmek birikir.'],
+            ['q5k', '5000 soru', 'Toplam 5000 soru çöz', 'q', 5000, 'medal', 2, 'Beş bin soru, sınav günü sana güven verir.'],
+            ['v10', '10 video', '10 video bitir', 'vids', 10, 'play', 0, 'Playlistlerdeki videoları izleyince tikle.'],
+            ['v50', '50 video', '50 video bitir', 'vids', 50, 'clapperboard', 1, 'Plana video ekleyip tikleyerek ilerle.'],
+            ['v200', '200 video', '200 video bitir', 'vids', 200, 'film', 2, 'Plana her gün video ekleyip tikleyerek ilerle.'],
+            ['t10', '10 konu', '10 konu bitir', 'tops', 10, 'book-open', 0, 'Konu sekmesinde bitirdiğin konuları tikle.'],
+            ['t50', '50 konu', '50 konu bitir', 'tops', 50, 'graduation-cap', 2, 'Müfredatın önemli bir bölümünü tamamladın.'],
+            ['e1', 'İlk deneme', 'İlk denemeni kaydet', 'ex', 1, 'clipboard-check', 0, 'Deneme sekmesinden TYT ya da AYT denemesi ekle.'],
+            ['e10', '10 deneme', '10 deneme kaydet', 'ex', 10, 'award', 2, 'Düzenli deneme çözmek netlerini yükseltir.']];
+        const TIER = [['Bronz', 'linear-gradient(135deg,#f59e0b,#b45309)', '#ffffff'], ['Gümüş', 'linear-gradient(135deg,#cbd5e1,#64748b)', '#ffffff'], ['Altın', 'linear-gradient(135deg,#fde047,#f59e0b)', '#78350f']];
         function badgeStats() {
             let min = 0, q = 0, vids = 0; Object.values(appData.studyLogs.days || {}).forEach(x => { min += x.total || 0; q += x.q || 0; });
             appData.camps.forEach(c => c.videos.forEach(v => { if (v.completed) vids++; }));
@@ -777,12 +791,36 @@
             if (!S.badges) { S.badges = ok; badgeBusy = true; saveData(); badgeBusy = false; return; }
             const nw = ok.filter(id => !S.badges.includes(id)); if (!nw.length) return;
             S.badges = [...new Set([...S.badges, ...ok])]; badgeBusy = true; saveData(); badgeBusy = false;
-            nw.forEach((id, i) => setTimeout(() => { toast('Yeni rozet: ' + BADGES.find(b => b[0] === id)[1]); if (i === 0) winSound(); }, i * 600));
+            S.badgeDates = S.badgeDates || {}; nw.forEach(id => { S.badgeDates[id] = today(); });
+            nw.forEach((id, i) => setTimeout(() => { toast('Yeni başarım: ' + BADGES.find(b => b[0] === id)[1]); if (i === 0) winSound(); }, i * 600));
+        }
+        function badgeProg(b, st) { return b[3] === 'min' ? [Math.min(st.min, b[4]) / b[4], fmtHM(Math.min(st.min, b[4]) * 60) + ' / ' + fmtHM(b[4] * 60)] : [Math.min(st[b[3]], b[4]) / b[4], Math.min(st[b[3]], b[4]) + ' / ' + b[4]]; }
+        function badgeIcon(b, ok, size) {
+            const t = TIER[b[6]];
+            return `<div class="relative shrink-0 rounded-full flex items-center justify-center ${ok ? 'shadow-md' : 'bg-slate-200 dark:bg-slate-800'}" style="width:${size}px;height:${size}px;${ok ? `background:${t[1]};color:${t[2]}` : ''}"><i data-lucide="${b[5]}" style="width:${size * 0.5}px;height:${size * 0.5}px" class="${ok ? '' : 'text-slate-500 dark:text-slate-500 opacity-70'}"></i>${ok || size < 40 ? '' : `<span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-slate-300 dark:bg-slate-700 flex items-center justify-center"><i data-lucide="lock" class="w-3 h-3 text-slate-700 dark:text-slate-300"></i></span>`}</div>`;
         }
         function badgesHtml() {
             const st = badgeStats(), got = BADGES.filter(b => st[b[3]] >= b[4]).length;
-            return `<div class="${CARD} space-y-3"><div class="flex items-center justify-between"><h3 class="font-bold text-lg">Rozetler</h3><span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">${got} / ${BADGES.length}</span></div><div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">${BADGES.map(b => { const ok = st[b[3]] >= b[4]; return `<div title="${b[2]}" class="p-2.5 rounded-2xl text-center ${ok ? 'bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800' : 'bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800'}"><i data-lucide="${ok ? 'award' : 'lock'}" class="w-5 h-5 mx-auto ${ok ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'}"></i><div class="text-[11px] font-bold mt-1 ${ok ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}">${b[1]}</div><div class="text-[10px] font-medium text-slate-600 dark:text-slate-400">${ok ? 'Kazanıldı' : (b[3] === 'min' ? Math.floor(st.min / 60) + ' / ' + b[4] / 60 + ' sa' : Math.min(st[b[3]], b[4]) + ' / ' + b[4])}</div></div>`; }).join('')}</div></div>`;
+            return `<div class="${CARD} space-y-3"><div class="flex items-center justify-between"><h3 class="font-bold text-lg">Başarımlar</h3><span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">${got} / ${BADGES.length}</span></div><div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">${BADGES.map(b => { const ok = st[b[3]] >= b[4]; return `<button onclick="openBadge('${b[0]}')" aria-label="${b[1]} başarımını incele" class="p-2.5 rounded-2xl text-center flex flex-col items-center gap-1.5 active:scale-95 transition ${ok ? 'bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800' : 'bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800'}">${badgeIcon(b, ok, 48)}<div class="text-[11px] font-bold ${ok ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}">${b[1]}</div><div class="text-[10px] font-medium text-slate-600 dark:text-slate-400">${ok ? TIER[b[6]][0] : badgeProg(b, st)[1]}</div></button>`; }).join('')}</div></div>`;
         }
+        let badgeSel = null;
+        function openBadge(id) { badgeSel = id; document.getElementById('badge-modal').classList.remove('hidden'); document.body.style.overflow = 'hidden'; renderBadge(); }
+        function closeBadge() { document.getElementById('badge-modal').classList.add('hidden'); if (document.getElementById('day-editor').classList.contains('hidden')) document.body.style.overflow = ''; }
+        function renderBadge() {
+            const b = BADGES.find(x => x[0] === badgeSel); if (!b) return; const st = badgeStats(), ok = st[b[3]] >= b[4], [pr, pt] = badgeProg(b, st), dt = (appData.settings.badgeDates || {})[b[0]];
+            const series = BADGES.filter(x => x[3] === b[3]), nextB = series.find(x => st[x[3]] < x[4]);
+            document.getElementById('badge-card').innerHTML = `<div class="flex justify-end -mt-2 -mr-2"><button onclick="closeBadge()" aria-label="Kapat" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+                <div class="flex flex-col items-center text-center gap-2 -mt-3">${badgeIcon(b, ok, 96)}<div class="text-xl font-extrabold text-slate-900 dark:text-slate-100">${b[1]}</div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${ok ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200'}">${ok ? 'Kazanıldı' + (dt ? ' · ' + new Date(dt + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : '') : 'Kilitli'} · ${TIER[b[6]][0]}</span>
+                <p class="text-sm font-semibold text-slate-800 dark:text-slate-200">${b[2]}</p></div>
+                <div class="mt-4"><div class="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-300"><span>İlerleme</span><span>${pt}</span></div><div class="h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mt-1.5"><div class="h-full rounded-full" style="width:${pr * 100}%;background:${TIER[b[6]][1]}"></div></div></div>
+                ${ok ? '' : `<div class="mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-xs font-semibold text-amber-900 dark:text-amber-200">Nasıl kazanılır: ${b[7]}</div>`}
+                <div class="mt-4 text-[11px] font-bold text-slate-600 dark:text-slate-400">Bu serideki başarımlar</div>
+                <div class="mt-2 flex gap-2 flex-wrap">${series.map(x => { const o = st[x[3]] >= x[4]; return `<button onclick="badgeSel='${x[0]}';renderBadge()" aria-label="${x[1]}" class="flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] font-bold ${x[0] === b[0] ? 'ring-2 ring-indigo-600' : ''} ${o ? 'bg-indigo-50 dark:bg-indigo-950/50 text-slate-900 dark:text-slate-100' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${badgeIcon(x, o, 24)}${x[1]}</button>`; }).join('')}</div>
+                ${nextB && nextB[0] !== b[0] ? `<div class="mt-3 text-xs font-semibold text-slate-700 dark:text-slate-300">Sıradaki hedef: <b>${nextB[1]}</b></div>` : ''}`;
+            lucide.createIcons();
+        }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = document.getElementById('badge-modal'); if (m && !m.classList.contains('hidden')) closeBadge(); } });
 
         function openFocus() { document.getElementById('focus-ov').classList.remove('hidden'); document.body.style.overflow = 'hidden'; focusSync(); lucide.createIcons(); }
         function closeFocus() { document.getElementById('focus-ov').classList.add('hidden'); document.body.style.overflow = ''; }
@@ -1116,15 +1154,24 @@
             }
         }
         function deCamp(id) { dayEd.camp = dayEd.camp === id ? null : id; dayEd.q = ''; renderDayTab(); lucide.createIcons(); }
+        function plannedVideos() {
+            const m = {}, byTitle = {};
+            DAYS_TR.forEach(dn => (appData.weekly[dn] || []).forEach(t => { if (t.kind === 'video' && t.cid && t.vid) { if (!m[t.cid + '|' + t.vid]) m[t.cid + '|' + t.vid] = dn; } else if (!t.kind) byTitle[t.title] = byTitle[t.title] || dn; }));
+            return { m, byTitle };
+        }
         function renderDayVideos() {
             const el = document.getElementById('de-vlist'); if (!el) return;
             const c = appData.camps.find(x => x.id === dayEd.camp); if (!c) return;
-            const q = (dayEd.q || '').toLocaleLowerCase('tr'), inDay = new Set((appData.weekly[dayEd.day] || []).map(t => t.title));
-            const vs = c.videos.filter(v => !q || v.title.toLocaleLowerCase('tr').includes(q)).sort((a, b) => (a.completed ? 1 : 0) - (b.completed ? 1 : 0));
-            el.innerHTML = vs.length ? vs.map(v => `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs"><span class="min-w-0 flex-1 truncate ${v.completed ? 'text-slate-500 line-through' : 'text-slate-900 dark:text-slate-100 font-medium'}">${esc(v.title)}</span>${inDay.has(v.title) ? '<span class="shrink-0 text-emerald-700 dark:text-emerald-400 font-bold">Eklendi</span>' : `<button onclick="deAddVideo('${c.id}','${v.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold active:scale-95">Ekle</button>`}</div>`).join('') : '<div class="text-xs text-slate-600 dark:text-slate-400 py-3 text-center">Eşleşen video yok.</div>';
+            const q = (dayEd.q || '').toLocaleLowerCase('tr'), pl = plannedVideos();
+            const where = v => pl.m[c.id + '|' + v.id] || pl.byTitle[v.title] || null, rank = v => v.completed ? 2 : where(v) ? 1 : 0;
+            const vs = c.videos.filter(v => !q || v.title.toLocaleLowerCase('tr').includes(q)).sort((a, b) => rank(a) - rank(b));
+            const nextId = !q && vs.length && rank(vs[0]) === 0 ? vs[0].id : null;
+            el.innerHTML = vs.length ? vs.map(v => { const w = where(v), here = w === dayEd.day;
+                return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl text-xs ${v.id === nextId ? 'bg-indigo-50 dark:bg-indigo-950/50 ring-1 ring-indigo-300 dark:ring-indigo-700' : 'bg-slate-50 dark:bg-slate-800/60'}"><span class="min-w-0 flex-1 ${v.completed ? 'text-slate-500 line-through truncate' : w ? 'text-slate-600 dark:text-slate-400 truncate' : 'text-slate-900 dark:text-slate-100 font-medium break-words'}">${v.id === nextId ? '<span class="mr-1.5 px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold">Sıradaki</span>' : ''}${esc(v.title)}${v.dur > 0 ? ` <span class="text-slate-500 dark:text-slate-400 font-semibold">· ${fmtHM(v.dur)}</span>` : ''}</span>${v.completed ? '<span class="shrink-0 text-slate-600 dark:text-slate-400 font-bold">İzlendi</span>' : here ? '<span class="shrink-0 text-emerald-700 dark:text-emerald-400 font-bold">Bu güne eklendi</span>' : w ? `<span class="shrink-0 text-amber-800 dark:text-amber-300 font-bold">${w} günü planlı</span>` : `<button onclick="deAddVideo('${c.id}','${v.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold active:scale-95">Ekle</button>`}</div>`; }).join('') : '<div class="text-xs text-slate-600 dark:text-slate-400 py-3 text-center">Eşleşen video yok.</div>';
         }
         function deAddVideo(cid, vid) {
             const v = appData.camps.find(c => c.id === cid)?.videos.find(x => x.id === vid); if (!v) return;
+            const w = plannedVideos().m[cid + '|' + vid]; if (w) { toast('Bu video zaten ' + w + ' gününe eklenmiş.'); renderDayVideos(); return; }
             deAddTask({ title: v.title, kind: 'video', cid, vid }); renderDayVideos();
         }
         function deAddSolve() {
@@ -1376,7 +1423,7 @@
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${balanceHtml()}${lessonVidHtml()}</div>
             <details ${moreOpen ? 'open' : ''} ontoggle="moreOpen=this.open">
-                <summary class="list-none cursor-pointer flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-800 dark:text-slate-100"><span>Daha fazla</span><span class="text-xs font-semibold text-slate-600 dark:text-slate-400 text-right">Haftalık özet · Zayıf konular · Çalışma grafiği</span></summary>
+                <summary class="list-none cursor-pointer flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-800 dark:text-slate-100"><span>Daha fazla</span><span class="text-xs font-semibold text-slate-600 dark:text-slate-400 text-right">Haftalık özet · Başarımlar · Zayıf konular · Çalışma grafiği</span></summary>
                 <div class="space-y-6 mt-4">
                     ${weekCard}${badgesHtml()}
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1589,22 +1636,30 @@
         }
 
         // ===== Veriye bağlı plan ve koç =====
+        function examNeed() {
+            const S = appData.settings, buf = S.examBuf == null ? 70 : +S.examBuf, days = Math.ceil((new Date(S.tyt + 'T09:00:00') - new Date()) / 864e5), eff = days - buf, avg = allVidAvg(); let rem = 0;
+            appData.camps.forEach(c => c.videos.forEach(v => { if (!v.completed) rem += v.dur > 0 ? v.dur : avg; }));
+            return { days, buf, eff, rem, need: eff > 0 && rem > 0 ? rem / 60 / eff : 0 };
+        }
         function autoFillByMinutes() {
-            const avg = allVidAvg(), goal = appData.settings.dailyGoal || 240, vb = Math.round(goal * 0.6) * 60, queue = [];
+            const avg = allVidAvg(), goal = appData.settings.dailyGoal || 240, en = examNeed(), byExam = en.need > 0, dailyMin = byExam ? en.need : goal * 0.6, W = [1, 1, 1, 1, 1, 0, 0.5], weekSec = dailyMin * 7 * 60, queue = [];
             appData.camps.forEach(c => c.videos.forEach(v => { if (!v.completed) queue.push({ c, v, sec: v.dur > 0 ? v.dur : (avg || 900) }); }));
             if (!queue.length || !appData.camps.some(c => c.videos.some(v => v.dur > 0))) return false;
             const s0 = JSON.stringify(appData), hadW = Object.values(appData.weekly).some(a => a.length), rv = appData.reviews.filter(r => !r.done).sort((a, b) => a.due.localeCompare(b.due)); let n = 0;
             const mk = o => ({ id: 'ap_' + Date.now() + '_' + (n++) + Math.random().toString(36).slice(2, 5), completed: false, ...o });
+            let cumUsed = 0, cumT = 0;
             DAYS_TR.forEach((d, i) => {
-                const tasks = [], budget = i === 6 ? vb / 2 : vb; let used = 0, lesson = null;
-                if (i !== 5) while (queue.length && (used === 0 || used + queue[0].sec <= budget * 1.2) && used < budget) { const q = queue.shift(); used += q.sec; lesson = lesson || lessonOfCamp(q.c); tasks.push(mk({ title: q.v.title, kind: 'video', cid: q.c.id, vid: q.v.id })); }
-                if (i < 5 && lesson && appData.curriculum.some(c => c.lesson === lesson)) { const sn = Math.max(10, Math.round(((goal * 60 - vb) / 90) / 5) * 5); tasks.push(mk({ title: `${lesson} · Karışık · ${sn} soru`, kind: 'solve', lesson, topic: 'Karışık', n: sn })); }
+                const tasks = [], budget = weekSec * W[i] / 5.5; let used = 0, lesson = null; cumT += budget;
+                if (i !== 5) while (queue.length && cumUsed + queue[0].sec * 0.5 <= cumT) { const q = queue.shift(); used += q.sec; cumUsed += q.sec; lesson = lesson || lessonOfCamp(q.c); tasks.push(mk({ title: q.v.title, kind: 'video', cid: q.c.id, vid: q.v.id })); }
+                if (i < 5 && !lesson && queue.length) lesson = lessonOfCamp(queue[0].c);
+                if (i < 5 && lesson && appData.curriculum.some(c => c.lesson === lesson)) { const sn = Math.max(10, Math.round(((goal * 60 - used) / 90) / 5) * 5); tasks.push(mk({ title: `${lesson} · Karışık · ${sn} soru`, kind: 'solve', lesson, topic: 'Karışık', n: sn })); }
                 if (i < 5) { const r = rv.shift(), wk = weakTopics(); if (r) tasks.push(mk({ title: `Tekrar: ${r.lesson} - ${r.topic}` })); else if (wk.length) tasks.push(mk({ title: `Zayıf konu tekrarı: ${wk[i % wk.length].lesson} - ${wk[i % wk.length].topic} (30 soru)` })); }
                 else if (i === 5) tasks.push(mk({ title: appData.denemeler.filter(e => e.tyt).length <= appData.denemeler.filter(e => e.ayt).length ? 'TYT Deneme + yanlış analizi' : 'AYT Deneme + yanlış analizi' }));
                 else tasks.push(mk({ title: 'Haftalık genel tekrar + yanlış defteri' }));
                 appData.weekly[d] = tasks;
             });
-            saveData(); hadW ? toastUndo('Program süreye göre yeniden oluşturuldu.', s0) : toast(`Her gün yaklaşık ${fmtHM(vb)} video + soru çözümü planlandı (günlük hedefin ${fmtHM(goal * 60)}).`); return true;
+            const per = weekSec / 5.5, msg = byExam ? `Yetişmek için haftada ~${fmtHM(weekSec)} video gerekiyor (sınava ${en.days} gün, son ${en.buf} gün deneme); ${fmtHM(cumUsed)} planlandı.${per > goal * 60 ? ' Bu, günlük hedefinin üstünde; hedefi ya da deneme dönemini gözden geçir.' : ''}` : `Haftaya ${fmtHM(cumUsed)} video + soru çözümü planlandı (günlük hedefin ${fmtHM(goal * 60)}).`;
+            saveData(); hadW ? toastUndo(msg, s0) : toast(msg); return true;
         }
         function autoFillAIPlan() {
             if (autoFillByMinutes()) return;
@@ -1761,6 +1816,7 @@
                 ${qs.length ? `<div class="pt-1.5 mt-1 border-t border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300">Çözülen soru: ${qs.map(k => `${esc(k)} ${L.ql[k]}`).join(' · ')}</div>` : ''}</div>`;
         }
         function pickWeekDay(d) { wkPick = d; const b = document.getElementById('wk-bars'), t = document.getElementById('wk-detail'); if (b) b.innerHTML = weekBarsHtml(); if (t) t.innerHTML = weekDetailHtml(); }
+        const CAL = ['', ['#dbeafe', '#1e3a8a'], ['#bfdbfe', '#1e3a8a'], ['#99f6e4', '#134e4a'], ['#5eead4', '#134e4a'], ['#86efac', '#14532d'], ['#4ade80', '#14532d'], ['#fde047', '#422006'], ['#fbbf24', '#422006'], ['linear-gradient(135deg,#fbbf24,#f97316)', '#431407']];
         function calLevel(min, goal) { return min > 0 ? Math.min(9, Math.max(1, Math.ceil(min / Math.max(30, goal) * 9))) : 0; }
         function renderCalendar() {
             const el = document.getElementById('tab-calendar'); if (!el) return;
@@ -1771,8 +1827,8 @@
             for (let i = 0; i < off; i++) cells += '<div></div>';
             for (let n = 1; n <= dim; n++) {
                 const d = ds(n), min = dayLog(d).total, items = dayItems(d); tot += min; qs += dayLog(d).q || 0; if (min || items.length || dayLog(d).q) act++; tops += items.filter(x => x.type === 'topic').length;
-                const lvl = calLevel(min, goal), qd = dayLog(d).q || 0, lv = lvl === 0 ? 'bg-slate-100 dark:bg-slate-800/60 text-slate-800 dark:text-slate-200' : lvl >= 5 ? 'text-white' : 'text-slate-900 dark:text-slate-100', lvStyle = lvl ? `background:rgba(79,70,229,${(0.1 + 0.1 * (lvl - 1)).toFixed(2)})` : '';
-                cells += `<button onclick="calPick('${d}')" style="${lvStyle}" class="aspect-square overflow-hidden rounded-xl p-1 text-xs font-bold flex flex-col items-center justify-between ${lv} ${d === sel ? 'ring-2 ring-offset-1 ring-indigo-600 dark:ring-offset-slate-900' : ''} ${d === today() ? 'outline outline-2 outline-rose-500' : ''}"><span>${n}</span><span class="text-[9px] sm:text-[10px] font-semibold leading-none text-center whitespace-nowrap">${min ? (min / 60).toFixed(1) + 'sa' + (min >= goal ? '✓' : '') : ''}${qd ? `<br>${qd} soru` : ''}</span></button>`;
+                const lvl = calLevel(min, goal), qd = dayLog(d).q || 0, lv = lvl === 0 ? 'bg-slate-100 dark:bg-slate-800/60 text-slate-800 dark:text-slate-200' : lvl === 9 ? 'shadow-md' : '', lvStyle = lvl ? `background:${CAL[lvl][0]};color:${CAL[lvl][1]}` : '';
+                cells += `<button onclick="calPick('${d}')" style="${lvStyle}" class="aspect-square overflow-hidden rounded-xl p-1 text-xs font-bold flex flex-col items-center justify-between ${lv} ${d === sel ? 'ring-2 ring-offset-1 ring-indigo-600 dark:ring-offset-slate-900' : ''} ${d === today() ? 'outline outline-2 outline-rose-500' : ''}"><span>${n}</span><span class="text-[9px] sm:text-[10px] font-semibold leading-none text-center whitespace-nowrap">${min ? (min / 60).toFixed(1) + 'sa' + (min >= goal ? '★' : '') : ''}${qd ? `<br>${qd} soru` : ''}</span></button>`;
             }
             const L = dayLog(sel), it = dayItems(sel), nm = new Date(y, m, 1).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
             const stat = (l, v) => `<div class="${CARD} !p-4"><div class="text-xs font-semibold text-slate-600 dark:text-slate-400">${l}</div><div class="text-xl font-black text-indigo-700 dark:text-indigo-300">${v}</div></div>`;
@@ -1780,7 +1836,7 @@
             <div class="${CARD}"><div class="flex items-center justify-between"><button onclick="calNav(-1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200"><i data-lucide="chevron-left" class="w-4 h-4"></i></button><h2 class="text-lg font-bold capitalize">${nm}</h2><button onclick="calNav(1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200"><i data-lucide="chevron-right" class="w-4 h-4"></i></button></div></div>
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">${stat('Toplam Çalışma', (tot / 60).toFixed(1) + ' sa')}${stat('Aktif Gün', act)}${stat('Biten Konu', tops)}${stat('Çözülen Soru', qs)}</div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="${CARD}"><div class="grid grid-cols-7 gap-1.5 mb-2 text-center text-[11px] font-bold text-slate-600 dark:text-slate-400">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(x => `<span>${x}</span>`).join('')}</div><div class="grid grid-cols-7 gap-1.5">${cells}</div><div class="mt-3 space-y-1.5"><div class="flex items-center gap-1 text-[10px] font-bold text-slate-700 dark:text-slate-300"><span class="w-12 shrink-0">0 · yok</span>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => `<span class="flex-1 h-5 rounded-md flex items-center justify-center ${l === 0 ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200' : l >= 5 ? 'text-white' : 'text-slate-900 dark:text-slate-100'}" style="${l ? `background:rgba(79,70,229,${(0.1 + 0.1 * (l - 1)).toFixed(2)})` : ''}">${l}</span>`).join('')}<span class="w-14 shrink-0 text-right">9 · hedef</span></div><p class="text-[11px] text-slate-600 dark:text-slate-400">Renk, o günkü çalışma süresinin günlük hedefine oranını gösterir (0-9). Altındaki sayı o gün çözülen soru, ✓ hedefin tuttuğu gün.</p></div></div>
+                <div class="${CARD}"><div class="grid grid-cols-7 gap-1.5 mb-2 text-center text-[11px] font-bold text-slate-600 dark:text-slate-400">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(x => `<span>${x}</span>`).join('')}</div><div class="grid grid-cols-7 gap-1.5">${cells}</div><div class="mt-3 space-y-1.5"><div class="flex items-center gap-1 text-[10px] font-bold text-slate-700 dark:text-slate-300"><span class="w-12 shrink-0">0 · yok</span>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => `<span class="flex-1 h-5 rounded-md flex items-center justify-center ${l === 0 ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200' : ''}" style="${l ? `background:${CAL[l][0]};color:${CAL[l][1]}` : ''}">${l}</span>`).join('')}<span class="w-14 shrink-0 text-right">9 · hedef ★</span></div><p class="text-[11px] text-slate-600 dark:text-slate-400">Renk, o günkü çalışma süresinin günlük hedefine oranını gösterir (0-9). Mavi başlangıçtır, yeşile ve sarıya doğru ilerledikçe hedefe yaklaşırsın, turuncu ★ hedefi tutturduğun gündür. Altındaki sayı o gün çözülen sorudur.</p></div></div>
                 <div class="${CARD} space-y-3"><h3 class="font-bold">${new Date(sel + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</h3>
                     <div class="text-sm font-semibold text-slate-800 dark:text-slate-200">Çalışma: ${L.total} dk${Object.keys(L.lessons).length ? ' · ' + Object.keys(L.lessons).map(k => `${esc(k)} ${L.lessons[k]}dk`).join(', ') : ''}${L.q ? `<br>Çözülen soru: ${L.q}${L.ql ? ' · ' + Object.keys(L.ql).map(k => `${esc(k)} ${L.ql[k]}`).join(', ') : ''}` : ''}${L.total >= goal ? '<br><span class="text-emerald-700 dark:text-emerald-300">Günlük hedef tuttu ✓</span>' : ''}</div>
                     <div class="space-y-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50"><div class="text-[11px] font-extrabold text-slate-700 dark:text-slate-300">Bu güne kayıt ekle / düzelt</div>
@@ -2373,6 +2429,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             }
         };
     </script>
+<div id="badge-modal" class="hidden fixed inset-0 z-[78] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onclick="if(event.target===this)closeBadge()" role="dialog" aria-label="Başarım ayrıntısı"><div id="badge-card" class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto"></div></div>
 <div id="focus-ov" class="hidden fixed inset-0 z-[80] bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center" role="dialog" aria-label="Odak modu">
         <button onclick="closeFocus()" aria-label="Kapat" class="absolute top-4 right-4 p-3 rounded-2xl bg-slate-800 hover:bg-slate-700"><i data-lucide="x" class="w-6 h-6"></i></button>
         <div id="focus-lesson" class="text-sm font-bold text-violet-300 mb-2"></div>
