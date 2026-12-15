@@ -602,7 +602,7 @@
             if (!S.weekStart) S.weekStart = mon;
             else if (S.weekStart !== mon) {
                 let done = 0, total = 0;
-                Object.keys(appData.weekly || {}).forEach(k => { appData.weekly[k].forEach(t => { if (!t.fromToday) { total++; if (t.completed) done++; } t.completed = false; t.doneOn = null; t.carried = false; t.counted = null; }); appData.weekly[k] = appData.weekly[k].filter(t => !t.fromToday); });
+                Object.keys(appData.weekly || {}).forEach(k => { appData.weekly[k].forEach(t => { if (!t.fromToday) { total++; if (t.completed) done++; } t.completed = false; t.doneOn = null; t.carried = false; t.counted = null; t.countedMin = null; }); appData.weekly[k] = appData.weekly[k].filter(t => !t.fromToday); });
                 appData.weekHistory[S.weekStart] = { done, total }; S.weekStart = mon;
             }
             const L = appData.studyLogs || (appData.studyLogs = {});
@@ -670,6 +670,10 @@
         }
         function checkAllDone() { const it = todayItems(), S = appData.settings; if (it.length >= 2 && it.every(i => i.t.completed) && S.celebDay !== today()) { S.celebDay = today(); celebrate(); saveData(); } }
         function videoMinOn() { return !!appData.settings.videoMin; }
+        function qMinOn() { return appData.settings.qMin !== false; }
+        function qMinPer() { const v = parseFloat(appData.settings.qMinPer); return v > 0 && v <= 10 ? v : 1.5; }
+        function setQMin(on) { appData.settings.qMin = !!on; saveData(); renderSyncCard(true); }
+        function setQMinPer(v) { appData.settings.qMinPer = Math.max(0.2, Math.min(10, parseFloat(String(v).replace(',', '.')) || 1.5)); saveData(); renderSyncCard(true); }
         function setVideoMin(on) { appData.settings.videoMin = !!on; saveData(); renderSyncCard(true); }
         function lessonOfCamp(camp) { const n = x => x.toLocaleLowerCase('tr').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); const c = appData.curriculum.find(c => c.category === camp.type && n(camp.title).includes(n(c.lesson).replace(/^(tyt|ayt) /, ''))); return c ? c.lesson : camp.title; }
         function carryLateWeekly(S) {
@@ -1076,8 +1080,14 @@
             let extra = '';
             if (t.kind === 'solve' && t.n) {
                 const L = dayRec(today()); L.ql = L.ql || {};
-                if (t.completed && !t.counted) { L.q = (L.q || 0) + t.n; L.ql[t.lesson] = (L.ql[t.lesson] || 0) + t.n; t.counted = today(); extra = ' · ' + t.n + ' soru bugüne eklendi'; }
-                else if (!t.completed && t.counted) { const R = dayRec(t.counted); R.ql = R.ql || {}; R.q = Math.max(0, (R.q || 0) - t.n); R.ql[t.lesson] = Math.max(0, (R.ql[t.lesson] || 0) - t.n); t.counted = null; }
+                if (t.completed && !t.counted) {
+                    L.q = (L.q || 0) + t.n; L.ql[t.lesson] = (L.ql[t.lesson] || 0) + t.n; t.counted = today(); extra = ' · ' + t.n + ' soru bugüne eklendi';
+                    if (qMinOn()) { const m = Math.max(1, Math.round(t.n * qMinPer())); L.total = (L.total || 0) + m; L.lessons = L.lessons || {}; L.lessons[t.lesson] = (L.lessons[t.lesson] || 0) + m; t.countedMin = { d: today(), k: t.lesson, m }; extra += ' (' + m + ' dk)'; }
+                }
+                else if (!t.completed && t.counted) {
+                    const R = dayRec(t.counted); R.ql = R.ql || {}; R.q = Math.max(0, (R.q || 0) - t.n); R.ql[t.lesson] = Math.max(0, (R.ql[t.lesson] || 0) - t.n); t.counted = null;
+                    if (t.countedMin) { const M = dayRec(t.countedMin.d), k = t.countedMin.k; M.total = Math.max(0, (M.total || 0) - t.countedMin.m); M.lessons[k] = Math.max(0, (M.lessons[k] || 0) - t.countedMin.m); if (!M.lessons[k]) delete M.lessons[k]; t.countedMin = null; }
+                }
             }
             saveData(); if (typeof dayEd !== 'undefined' && dayEd.day === day && !document.getElementById('day-editor').classList.contains('hidden')) renderDayPlan();
             if (t.completed && s0) toastUndo((day !== tn ? 'Bugün (' + tn + ') yapıldı olarak yazıldı' : 'Görev tamamlandı') + extra + '.', s0, true);
@@ -2213,6 +2223,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
                         <details class="text-xs"><summary class="cursor-pointer font-bold text-indigo-800 dark:text-indigo-300">Geçmişe dön (son 7 gün)</summary><div class="mt-2 space-y-1.5">${listSnaps().length ? listSnaps().map(x => `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-800"><span class="font-semibold">${esc(x.d)} başı</span><button onclick="restoreDay('${esc(x.d)}')" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg font-bold active:scale-95">Bu kayda dön</button></div>`).join('') : '<p class="font-medium text-slate-600 dark:text-slate-400">Henüz otomatik yedek yok. Uygulamayı her gün ilk açtığında bir tane alınır.</p>'}<p class="text-[11px] text-slate-600 dark:text-slate-400">Dönersen şu anki durum silinmez; "Geri al" ile geri gelebilirsin. Soru fotoğrafları yedeğe girmez, ama mevcut fotoğraflar korunur.</p></div></details></div>
                     <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"><div class="font-bold">Görünüm ve hatırlatma</div>
                         <div class="flex items-center gap-2 text-xs font-semibold">Yazı boyutu:${[['s','Küçük'],['m','Normal'],['l','Büyük']].map(([k,l]) => `<button onclick="setFontSize('${k}')" class="px-3 py-1.5 rounded-lg font-bold ${fontSize() === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}</div>
+                        <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">Soru çözümü çalışma süresine yazılsın:${[[1, 'Açık'], [0, 'Kapalı']].map(([k, l]) => `<button onclick="setQMin(${k})" class="px-3 py-1.5 rounded-lg font-bold ${(qMinOn() ? 1 : 0) === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}<label class="flex items-center gap-1.5">Soru başına <input type="number" step="0.5" min="0.5" max="10" value="${qMinPer()}" onchange="setQMinPer(this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-center font-bold"> dk</label><span class="w-full text-[11px] font-medium text-slate-600 dark:text-slate-400">Planındaki soru çözümü görevini tikleyince soru sayısına ek olarak bu süre de o güne ve dersine yazılır. Aynı soruları kronometreyle de sayarsan çift sayılır.</span></div>
                         <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">Video tiki çalışma süresine yazılsın:${[[1, 'Açık'], [0, 'Kapalı']].map(([k, l]) => `<button onclick="setVideoMin(${k})" class="px-3 py-1.5 rounded-lg font-bold ${(videoMinOn() ? 1 : 0) === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}<span class="w-full text-[11px] font-medium text-slate-600 dark:text-slate-400">Açıksa izlediğin videonun süresi o güne ve dersine eklenir. Kronometreyi de aynı videoda çalıştırırsan çift sayılır.</span></div>
                         <div class="flex items-center gap-2 text-xs font-semibold">Tik sesi:${[[1, 'Açık'], [0, 'Kapalı']].map(([k, l]) => `<button onclick="setSound(${k})" class="px-3 py-1.5 rounded-lg font-bold ${(soundOn() ? 1 : 0) === k ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}">${l}</button>`).join('')}</div>
                         <div class="flex items-center gap-2 flex-wrap text-xs font-semibold">Günlük hatırlatma<input id="rem-time" type="time" value="20:00" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><button onclick="downloadReminder()" class="${btn2}">Takvime ekle (.ics)</button></div></div>
@@ -2330,7 +2341,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             S.goals = uni(S.goals, RS.goals, g => g.id);
             m.camps = uni(m.camps, r.camps, c => c.id, (x, y) => { x.videos = uni(x.videos, y.videos, v => v.id, (p, q) => { p.completed = p.completed || q.completed; if (!p.dur && q.dur) p.dur = q.dur; if (!p.vid && q.vid) p.vid = q.vid; if ((q.revAt || 0) > (p.revAt || 0)) { p.rev = q.rev; p.revAt = q.revAt; p.revN = Math.max(p.revN || 0, q.revN || 0); } }); });
             m.todayTasks = uni(m.todayTasks, r.todayTasks, t => t.id, (x, y) => { x.completed = x.completed || y.completed; });
-            Object.keys(m.weekly || {}).forEach(d => { m.weekly[d] = uni(m.weekly[d], (r.weekly || {})[d], t => t.id, (x, y) => { x.completed = x.completed || y.completed; if (!x.doneOn && y.doneOn) x.doneOn = y.doneOn; x.carried = x.carried || y.carried; }); });
+            Object.keys(m.weekly || {}).forEach(d => { m.weekly[d] = uni(m.weekly[d], (r.weekly || {})[d], t => t.id, (x, y) => { x.completed = x.completed || y.completed; if (!x.doneOn && y.doneOn) x.doneOn = y.doneOn; x.carried = x.carried || y.carried; if (!x.countedMin && y.countedMin) x.countedMin = y.countedMin; if (!x.counted && y.counted) x.counted = y.counted; }); });
             m.curriculum = uni(m.curriculum.filter(c => !S.hiddenLessons.includes(c.lesson)), (r.curriculum || []).filter(c => !S.hiddenLessons.includes(c.lesson)), c => c.lesson, (x, y) => {
                 x.topics = uni(x.topics, y.topics, t => t.name, (p, q) => { p.completed = p.completed || q.completed; p.flag = p.flag || q.flag; p.note = p.note || q.note; });
             });
