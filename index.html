@@ -596,7 +596,7 @@
             const D = { qlog: [], weekHistory: {}, activity: [], reviews: [], denemeler: [], wrongs: [], settings: { tyt: '2027-06-19', goals: [] } };
             Object.keys(D).forEach(k => { if (!appData[k]) appData[k] = D[k]; });
             const S = appData.settings;
-            if (S.lastOpen !== today()) { if (S.lastOpen) { appData.todayTasks = appData.todayTasks.filter(t => !t.completed).map(t => ({ ...t, late: true })); carryLateWeekly(S); } S.lastOpen = today(); }
+            if (S.lastOpen !== today()) { if (S.lastOpen) { appData.todayTasks = appData.todayTasks.filter(t => !t.completed).map(t => ({ ...t, late: true, from: t.from || S.lastOpen })); carryLateWeekly(S); } S.lastOpen = today(); }
             if (!S.goals) { S.goals = []; if (S.goalName || S.goalScore) S.goals.push({ id: 'g_old', uni: '', dept: S.goalName || 'Hedef', score: S.goalScore, rank: '' }); }
             const mon = mondayOf(today());
             if (!S.weekStart) S.weekStart = mon;
@@ -678,7 +678,7 @@
                 const d = addDays(ws, i); if (d < S.lastOpen || d >= td) return;
                 (appData.weekly[dn] || []).forEach(t => {
                     if (t.completed || t.fromToday || t.carried || have.has(t.title)) return; t.carried = true; have.add(t.title); n++;
-                    appData.todayTasks.push({ id: 'c_' + t.id, title: t.title, completed: false, late: true, srcW: t.id, ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}), ...(t.n ? { n: t.n, lesson: t.lesson, topic: t.topic } : {}) });
+                    appData.todayTasks.push({ id: 'c_' + t.id, title: t.title, completed: false, late: true, from: d, srcW: t.id, ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}), ...(t.n ? { n: t.n, lesson: t.lesson, topic: t.topic } : {}) });
                 });
             });
             if (n) setTimeout(() => toast(n + ' yapılmamış haftalık görev bugüne "Gecikmiş" olarak taşındı.'), 1500);
@@ -912,7 +912,7 @@
             return `<div class="${popKey && popKey === (t.id || t.title) ? 'task-pop ' : ''}flex items-center justify-between gap-2 ${compact ? 'px-2.5 py-2 rounded-xl' : 'p-3.5 rounded-2xl'} border transition ${t.completed ? 'bg-slate-50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800 opacity-60' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800'}">
                 <div class="flex items-center gap-3 min-w-0">
                     ${popKey && popKey === (t.id || t.title) ? `${[0,45,90,135,180,225,270,315].map(a => `<i class="spark" style="--a:${a}deg"></i>`).join('')}` : ''}<input type="checkbox" ${t.completed ? 'checked' : ''} onchange="${tg}" class="w-4 h-4 shrink-0 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer">
-                    ${t.late && !t.completed ? '<span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">Gecikmiş</span>' : ''}${title}
+                    ${(() => { const f = videoOf(t); return f && f.v.rev ? revChip() : ''; })()}${t.late && !t.completed ? `<span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">Gecikmiş${t.from ? ' · ' + dayShort(t.from) : ''}</span>` : ''}${title}
                 </div>
                 <button onclick="${dl}" aria-label="Sil" class="shrink-0 text-slate-500 dark:text-slate-400 hover:text-rose-500 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
             </div>`;
@@ -982,8 +982,8 @@
                     <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none">
                         <div class="flex items-start space-x-2 min-w-0">
                             <input type="checkbox" ${v.completed ? 'checked' : ''} onchange="toggleCampVideo('${camp.id}', '${v.id}')" class="w-3.5 h-3.5 text-indigo-600 rounded cursor-pointer">
-                            <span class="${v.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} line-clamp-2 break-words" title="${esc(v.title)}">${v.vid ? `<a href="https://www.youtube.com/watch?v=${v.vid}${camp.pl ? '&list=' + camp.pl : ''}" target="_blank" rel="noopener" class="hover:underline">${esc(v.title)}</a>` : esc(v.title)}</span>
-                        </div>${v.dur > 0 ? `<span class="shrink-0 ml-2 text-[10px] font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap">${fmtHM(v.dur)}</span>` : ''}
+                            <span class="${v.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} line-clamp-2 break-words" title="${esc(v.title)}">${v.rev ? revChip() + ' ' : ''}${v.vid ? `<a href="https://www.youtube.com/watch?v=${v.vid}${camp.pl ? '&list=' + camp.pl : ''}" target="_blank" rel="noopener" class="hover:underline">${esc(v.title)}</a>` : esc(v.title)}</span>
+                        </div><div class="flex items-center shrink-0 ml-2 gap-1">${v.dur > 0 ? `<span class="text-[10px] font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap">${fmtHM(v.dur)}</span>` : ''}<button onclick="toggleRev('${camp.id}','${v.id}')" aria-label="${v.rev ? 'Tekrar işaretini kaldır' : 'Tekrar edilmeli olarak işaretle'}" title="${v.rev ? 'Tekrar işaretini kaldır' : 'Tekrar edilmeli'}" class="p-1.5 rounded-lg ${v.rev ? 'text-amber-600 bg-amber-100 dark:bg-amber-950' : 'text-slate-500 dark:text-slate-400 hover:text-amber-600'}"><i data-lucide="flag" class="w-3.5 h-3.5 ${v.rev ? 'fill-current' : ''}"></i></button></div>
                     </div>
                 `).join('');
 
@@ -1006,7 +1006,7 @@
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800">
                             ${nextUnwatched ? `<div class="text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Sıradaki video</div><div class="text-sm font-semibold text-slate-900 dark:text-slate-100 line-clamp-2 break-words">${nextUnwatched.vid ? `<a href="https://www.youtube.com/watch?v=${nextUnwatched.vid}${camp.pl ? '&list=' + camp.pl : ''}" target="_blank" rel="noopener" class="hover:underline">${esc(nextUnwatched.title)}</a>` : esc(nextUnwatched.title)}</div>` : '<div class="text-sm font-bold text-emerald-700 dark:text-emerald-400">Hepsi izlendi. Tebrikler!</div>'}
                         </div>
-
+                        ${camp.videos.some(v => v.rev) ? `<button onclick="openCampPreview('${camp.id}','rev')" class="mt-3 w-full px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95"><i data-lucide="flag" class="w-3.5 h-3.5"></i>${camp.videos.filter(v => v.rev).length} video tekrar edilecek</button>` : ''}
                     </div>
                     <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex gap-2">
                         <button onclick="openCampPreview('${camp.id}')" class="px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs rounded-2xl transition active:scale-95 flex items-center gap-1"><i data-lucide="list-video" class="w-3.5 h-3.5"></i>Önizle</button>
@@ -1040,9 +1040,9 @@
                 
                 let tasksHtml = tasks.map((t, idx) => `
                     <div class="${popKey && popKey === (t.id || t.title) ? 'task-pop rounded-lg ' : ''}flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none">
-                        <div class="flex items-center space-x-2 overflow-hidden">
+                        <div class="flex items-center space-x-2 overflow-hidden min-w-0">
                             ${popKey && popKey === (t.id || t.title) ? `${[0,45,90,135,180,225,270,315].map(a => `<i class="spark" style="--a:${a}deg"></i>`).join('')}` : ''}<input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${day}', ${idx})" class="w-3.5 h-3.5 text-indigo-600 rounded cursor-pointer">
-                            <span class="${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} truncate">${esc(t.title)}</span>${t.completed && t.doneOn && DAYS_TR[(new Date(t.doneOn + 'T12:00:00').getDay() + 6) % 7] !== day ? `<span class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">${DAYS_TR[(new Date(t.doneOn + 'T12:00:00').getDay() + 6) % 7].slice(0, 3)} yaptın</span>` : ''}
+                            <div class="min-w-0 flex flex-col"><span class="${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} truncate">${esc(t.title)}</span>${doneLabel(t, day)}</div>
                         </div>
                         <button onclick="deleteWeeklyTask('${day}', ${idx})" class="text-slate-500 dark:text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button>
                     </div>
@@ -1126,7 +1126,7 @@
         }
         function renderDayPlan() {
             const d = dayEd.day, tasks = appData.weekly[d] || [], el = document.getElementById('de-plan');
-            el.innerHTML = tasks.length ? tasks.map((t, i) => `<div class="${popKey && popKey === (t.id || t.title) ? 'task-pop rounded-lg ' : ''}flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none"><label class="flex items-center gap-2 min-w-0 flex-1"><input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${d}', ${i})" class="w-4 h-4 shrink-0 rounded"><span class="${t.completed ? 'line-through text-slate-500' : 'text-slate-900 dark:text-slate-100 font-medium'} truncate">${esc(t.title)}</span></label><button onclick="deDel(${i})" aria-label="Sil" class="shrink-0 p-1 text-slate-500 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>`).join('') : '<div class="text-center text-xs text-slate-600 dark:text-slate-400 py-3">Bu gün için henüz bir şey yok. Aşağıdan ekle.</div>';
+            el.innerHTML = tasks.length ? tasks.map((t, i) => `<div class="${popKey && popKey === (t.id || t.title) ? 'task-pop rounded-lg ' : ''}flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none"><label class="flex items-center gap-2 min-w-0 flex-1"><input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${d}', ${i})" class="w-4 h-4 shrink-0 rounded"><span class="min-w-0 flex flex-col"><span class="${t.completed ? 'line-through text-slate-500' : 'text-slate-900 dark:text-slate-100 font-medium'} truncate">${esc(t.title)}</span>${doneLabel(t, d)}</span></label><button onclick="deDel(${i})" aria-label="Sil" class="shrink-0 p-1 text-slate-500 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>`).join('') : '<div class="text-center text-xs text-slate-600 dark:text-slate-400 py-3">Bu gün için henüz bir şey yok. Aşağıdan ekle.</div>';
             lucide.createIcons();
         }
         function deDel(i) { deleteWeeklyTask(dayEd.day, i); renderDayPlan(); }
@@ -1167,7 +1167,7 @@
             const vs = c.videos.filter(v => !q || v.title.toLocaleLowerCase('tr').includes(q)).sort((a, b) => rank(a) - rank(b));
             const nextId = !q && vs.length && rank(vs[0]) === 0 ? vs[0].id : null;
             el.innerHTML = vs.length ? vs.map(v => { const w = where(v), here = w === dayEd.day;
-                return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl text-xs ${v.id === nextId ? 'bg-indigo-50 dark:bg-indigo-950/50 ring-1 ring-indigo-300 dark:ring-indigo-700' : 'bg-slate-50 dark:bg-slate-800/60'}"><span class="min-w-0 flex-1 ${v.completed ? 'text-slate-500 line-through truncate' : w ? 'text-slate-600 dark:text-slate-400 truncate' : 'text-slate-900 dark:text-slate-100 font-medium break-words'}">${v.id === nextId ? '<span class="mr-1.5 px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold">Sıradaki</span>' : ''}${esc(v.title)}${v.dur > 0 ? ` <span class="text-slate-500 dark:text-slate-400 font-semibold">· ${fmtHM(v.dur)}</span>` : ''}</span>${v.completed ? '<span class="shrink-0 text-slate-600 dark:text-slate-400 font-bold">İzlendi</span>' : here ? '<span class="shrink-0 text-emerald-700 dark:text-emerald-400 font-bold">Bu güne eklendi</span>' : w ? `<span class="shrink-0 text-amber-800 dark:text-amber-300 font-bold">${w} günü planlı</span>` : `<button onclick="deAddVideo('${c.id}','${v.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold active:scale-95">Ekle</button>`}</div>`; }).join('') : '<div class="text-xs text-slate-600 dark:text-slate-400 py-3 text-center">Eşleşen video yok.</div>';
+                return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl text-xs ${v.id === nextId ? 'bg-indigo-50 dark:bg-indigo-950/50 ring-1 ring-indigo-300 dark:ring-indigo-700' : 'bg-slate-50 dark:bg-slate-800/60'}"><span class="min-w-0 flex-1 ${v.completed ? 'text-slate-500 line-through truncate' : w ? 'text-slate-600 dark:text-slate-400 truncate' : 'text-slate-900 dark:text-slate-100 font-medium break-words'}">${v.id === nextId ? '<span class="mr-1.5 px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold">Sıradaki</span>' : ''}${v.rev ? revChip() + ' ' : ''}${esc(v.title)}${v.dur > 0 ? ` <span class="text-slate-500 dark:text-slate-400 font-semibold">· ${fmtHM(v.dur)}</span>` : ''}</span>${v.completed ? '<span class="shrink-0 text-slate-600 dark:text-slate-400 font-bold">İzlendi</span>' : here ? '<span class="shrink-0 text-emerald-700 dark:text-emerald-400 font-bold">Bu güne eklendi</span>' : w ? `<span class="shrink-0 text-amber-800 dark:text-amber-300 font-bold">${w} günü planlı</span>` : `<button onclick="deAddVideo('${c.id}','${v.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold active:scale-95">Ekle</button>`}</div>`; }).join('') : '<div class="text-xs text-slate-600 dark:text-slate-400 py-3 text-center">Eşleşen video yok.</div>';
         }
         function deAddVideo(cid, vid) {
             const v = appData.camps.find(c => c.id === cid)?.videos.find(x => x.id === vid); if (!v) return;
@@ -1414,7 +1414,7 @@
                 ${stat('Bu Hafta', (wTotal / 60).toFixed(1) + ' sa', 'son 7 gün toplam', 'text-indigo-600 dark:text-indigo-400')}
                 ${stat('Seri', streak() + ' gün', 'üst üste çalışılan gün', 'text-amber-600 dark:text-amber-400')}
             </div>
-            ${weekReviewHtml()}${examPlanHtml()}
+            ${weekReviewHtml()}${revCardHtml()}${examPlanHtml()}
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 ${goalCard}${qCard}
                 <div class="${CARD}"><h3 class="font-bold text-lg mb-3">Bugünün Tekrarları <span class="text-xs font-bold text-amber-700 dark:text-amber-300">(${due.length + wDue.length})</span></h3>
@@ -1699,13 +1699,41 @@
             if (t.completed) toastUndo(t.late ? 'Gecikmiş görev bugüne (' + DAYS_TR[(new Date().getDay() + 6) % 7] + ') yazıldı.' : 'Görev tamamlandı.', s0, true);
         }
         // Bugün planında yapılan görev, yapıldığı günün haftalık kartında da tikli görünür
+        function dayShort(d) { return ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][(new Date(d + 'T12:00:00').getDay() + 6) % 7]; }
+        function dayFull(d) { return DAYS_TR[(new Date(d + 'T12:00:00').getDay() + 6) % 7]; }
+        function doneLabel(t, day) {
+            const cd = addDays(appData.settings.weekStart || mondayOf(today()), DAYS_TR.indexOf(day));
+            if (t.completed && t.doneOn && t.doneOn !== cd) { const late = t.doneOn > cd; return `<span class="mt-0.5 self-start px-1.5 py-0.5 rounded-md text-[10px] font-bold ${late ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-300'}">${late ? 'Geç yaptın' : 'Erken yaptın'} · ${dayFull(t.doneOn)}</span>`; }
+            if (!t.completed && t.carried) return '<span class="mt-0.5 self-start px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300">Gecikti · bugüne taşındı</span>';
+            return '';
+        }
         function mirrorToWeekly(t) {
-            const day = DAYS_TR[(new Date().getDay() + 6) % 7], arr = appData.weekly[day] || (appData.weekly[day] = []);
+            let day = DAYS_TR[(new Date().getDay() + 6) % 7];
+            if (t.late && t.from && t.from !== today() && mondayOf(t.from) === mondayOf(today())) day = dayFull(t.from);
+            const arr = appData.weekly[day] || (appData.weekly[day] = []);
             const m = arr.find(x => x.title === t.title);
             if (t.completed) {
                 if (m) { m.completed = true; m.doneOn = today(); }
                 else arr.push({ id: 'w_' + Date.now() + '_m', title: t.title, completed: true, fromToday: true, doneOn: today(), ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}) });
             } else if (m) { if (m.fromToday) arr.splice(arr.indexOf(m), 1); else { m.completed = false; m.doneOn = null; } }
+        }
+        function findVid(cid, vid) { const c = appData.camps.find(x => x.id === cid), v = c && c.videos.find(x => x.id === vid); return c && v ? { c, v } : null; }
+        function toggleRev(cid, vid) {
+            const f = findVid(cid, vid); if (!f) return; f.v.rev = !f.v.rev; f.v.revAt = Date.now(); saveData();
+            toast(f.v.rev ? 'Tekrar listesine eklendi.' : 'Tekrar işareti kaldırıldı.');
+        }
+        function revDone(cid, vid) {
+            const f = findVid(cid, vid); if (!f) return; f.v.rev = false; f.v.revAt = Date.now(); f.v.revN = (f.v.revN || 0) + 1; saveData();
+            toast('Tekrar tamam' + (f.v.revN > 1 ? ' (' + f.v.revN + '. kez)' : '') + '.');
+        }
+        function revList() { const a = []; appData.camps.forEach(c => c.videos.forEach(v => { if (v.rev) a.push({ c, v }); })); return a.sort((x, y) => (x.v.revAt || 0) - (y.v.revAt || 0)); }
+        function revChip() { return '<span class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300">Tekrar</span>'; }
+        function revCardHtml() {
+            const l = revList(); if (!l.length) return '';
+            return `<div class="${CARD} space-y-2.5"><div class="flex items-center justify-between"><h3 class="font-bold text-lg flex items-center gap-2"><i data-lucide="flag" class="w-5 h-5 text-amber-600"></i>Tekrar Edilecek Videolar</h3><span class="text-xs font-bold text-amber-800 dark:text-amber-300">${l.length} video · ${fmtHM(l.reduce((a, x) => a + (x.v.dur || 0), 0))}</span></div>
+                ${l.slice(0, 8).map(({ c, v }) => `<div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 space-y-2"><div class="text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">${esc(v.title)}</div><div class="text-[11px] font-medium text-slate-600 dark:text-slate-400">${esc(c.title)}${v.dur > 0 ? ' · ' + fmtHM(v.dur) : ''}${v.revN ? ' · ' + v.revN + ' kez tekrar ettin' : ''}</div>
+                    <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">${v.vid ? `<a href="https://www.youtube.com/watch?v=${v.vid}${c.pl ? '&list=' + c.pl : ''}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">YouTube'da aç</a>` : ''}<button onclick="sendVideoToToday('${c.id}','${v.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Bugüne ekle</button><button onclick="revDone('${c.id}','${v.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white">Tekrar ettim</button></div></div>`).join('')}
+                ${l.length > 8 ? `<div class="text-xs font-semibold text-slate-600 dark:text-slate-400 text-center">+${l.length - 8} video daha (Kamplar sekmesinden filtreleyebilirsin)</div>` : ''}</div>`;
         }
         function sendVideoToToday(cid, vid) {
             const v = appData.camps.find(c => c.id === cid)?.videos.find(x => x.id === vid); if (!v) return;
@@ -1851,9 +1879,9 @@
 
         // ===== Kamp önizleme (tam başlıklar) =====
         let cp = null;
-        function openCampPreview(cid) {
+        function openCampPreview(cid, f) {
             const camp = appData.camps.find(c => c.id === cid); if (!camp) return;
-            closeCampPreview(); cp = { cid, q: '', f: 'all' };
+            closeCampPreview(); cp = { cid, q: '', f: f || 'all' };
             const o = document.createElement('div'); o.id = 'cp-overlay';
             o.className = 'fixed inset-0 z-[55] bg-black/70 flex items-end md:items-center justify-center p-0 md:p-6';
             o.onclick = e => { if (e.target === o) closeCampPreview(); };
@@ -1862,9 +1890,9 @@
                     <div class="flex items-start justify-between gap-3"><div><span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">${camp.type}</span><h3 class="font-bold text-lg mt-1 break-words">${esc(camp.title)}</h3><div id="cp-sub" class="text-xs font-semibold text-slate-600 dark:text-slate-400"></div></div>
                     <button onclick="closeCampPreview()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button></div>
                     <div class="flex gap-2"><input id="cp-q" oninput="cp.q=this.value;renderCampPreview()" placeholder="Video ara..." class="flex-1 min-w-0 px-3 py-2 text-sm bg-slate-100 dark:bg-slate-800 rounded-xl font-medium">
-                    <select id="cp-f" onchange="cp.f=this.value;renderCampPreview()" class="px-3 py-2 text-xs bg-slate-100 dark:bg-slate-800 rounded-xl font-bold"><option value="all">Hepsi</option><option value="todo">İzlenmeyen</option><option value="done">İzlenen</option></select></div>
+                    <select id="cp-f" onchange="cp.f=this.value;renderCampPreview()" class="px-3 py-2 text-xs bg-slate-100 dark:bg-slate-800 rounded-xl font-bold"><option value="all">Hepsi</option><option value="todo">İzlenmeyen</option><option value="done">İzlenen</option><option value="rev">Tekrar edilecek</option></select></div>
                 </div><div id="cp-list" class="flex-1 overflow-y-auto p-4 space-y-2"></div></div>`;
-            document.body.appendChild(o); renderCampPreview(); lucide.createIcons();
+            document.body.appendChild(o); document.getElementById('cp-f').value = cp.f; renderCampPreview(); lucide.createIcons();
         }
         function closeCampPreview() { const o = document.getElementById('cp-overlay'); if (o && o.remove) o.remove(); cp = null; }
         function renderCampPreview() {
@@ -1873,18 +1901,19 @@
             const n = x => x.toLocaleLowerCase('tr'), q = n(cp.q || ''), done = camp.videos.filter(v => v.completed).length;
             const ct = campTime(camp, allVidAvg());
             document.getElementById('cp-sub').innerText = `${done} / ${camp.videos.length} video izlendi (%${camp.videos.length ? Math.round((ct.known ? ct.doneW / ct.totW : done / camp.videos.length) * 100) : 0})${ct.known ? ' · ' + fmtHM(ct.done) + ' / ' + fmtHM(ct.tot) : ''}`;
-            const rows = camp.videos.map((v, i) => ({ v, i })).filter(({ v }) => (!q || n(v.title).includes(q)) && (cp.f === 'all' || (cp.f === 'done') === !!v.completed));
+            const rows = camp.videos.map((v, i) => ({ v, i })).filter(({ v }) => (!q || n(v.title).includes(q)) && (cp.f === 'all' || (cp.f === 'rev' ? !!v.rev : (cp.f === 'done') === !!v.completed)));
             const sc = list.scrollTop;
             list.innerHTML = rows.map(({ v, i }) => `<div class="flex gap-3 p-3 rounded-2xl border ${v.completed ? 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50'}">
                 ${v.vid ? `<img loading="lazy" src="https://i.ytimg.com/vi/${v.vid}/mqdefault.jpg" onerror="this.style.display='none'" width="320" height="180" class="w-28 sm:w-36 aspect-video object-cover bg-slate-200 dark:bg-slate-800 rounded-lg shrink-0 self-start">` : ''}
                 <div class="min-w-0 flex-1 space-y-2">
-                    <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" ${v.completed ? 'checked' : ''} onchange="toggleCampVideo('${camp.id}','${v.id}')" class="w-4 h-4 mt-0.5 shrink-0"><span class="text-sm break-words ${v.completed ? 'line-through text-slate-500' : 'font-semibold text-slate-900 dark:text-slate-100'}"><span class="text-slate-600 dark:text-slate-400 font-bold">${i + 1}.</span> ${esc(v.title)}</span></label>
+                    <label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" ${v.completed ? 'checked' : ''} onchange="toggleCampVideo('${camp.id}','${v.id}')" class="w-4 h-4 mt-0.5 shrink-0"><span class="text-sm break-words ${v.completed ? 'line-through text-slate-500' : 'font-semibold text-slate-900 dark:text-slate-100'}"><span class="text-slate-600 dark:text-slate-400 font-bold">${i + 1}.</span> ${v.rev ? revChip() + ' ' : ''}${esc(v.title)}</span></label>
                     <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
                         ${v.dur > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">${fmtHM(v.dur)}</span>` : ''}${v.vid ? `<a href="https://www.youtube.com/watch?v=${v.vid}${camp.pl ? '&list=' + camp.pl : ''}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">YouTube'da aç</a>` : ''}
                         <button onclick="sendVideoToToday('${camp.id}','${v.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Bugüne ekle</button>
                         <button onclick="sendVideoToWeekly('${camp.id}','${v.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200">Haftalığa</button>
+                        <button onclick="toggleRev('${camp.id}','${v.id}')" class="px-2.5 py-1 rounded-lg flex items-center gap-1 ${v.rev ? 'bg-amber-500 text-white' : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300'}"><i data-lucide="flag" class="w-3 h-3 ${v.rev ? 'fill-current' : ''}"></i>${v.rev ? 'Tekrar listesinde' : 'Tekrar edilmeli'}</button>${v.revN ? `<span class="px-2 py-1 text-slate-600 dark:text-slate-400 font-semibold">${v.revN} kez tekrar</span>` : ''}
                     </div></div></div>`).join('') || '<div class="text-sm text-slate-600 dark:text-slate-400 text-center py-10">Eşleşen video yok.</div>';
-            list.scrollTop = sc;
+            list.scrollTop = sc; lucide.createIcons();
         }
         if (document.addEventListener) document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCampPreview(); closeSync(); } });
 
@@ -2299,7 +2328,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             S.hiddenLessons = [...new Set([...(S.hiddenLessons || []), ...(RS.hiddenLessons || [])])];
             S.hiddenTopics = S.hiddenTopics || {}; Object.keys(RS.hiddenTopics || {}).forEach(k => S.hiddenTopics[k] = [...new Set([...(S.hiddenTopics[k] || []), ...RS.hiddenTopics[k]])]);
             S.goals = uni(S.goals, RS.goals, g => g.id);
-            m.camps = uni(m.camps, r.camps, c => c.id, (x, y) => { x.videos = uni(x.videos, y.videos, v => v.id, (p, q) => { p.completed = p.completed || q.completed; if (!p.dur && q.dur) p.dur = q.dur; if (!p.vid && q.vid) p.vid = q.vid; }); });
+            m.camps = uni(m.camps, r.camps, c => c.id, (x, y) => { x.videos = uni(x.videos, y.videos, v => v.id, (p, q) => { p.completed = p.completed || q.completed; if (!p.dur && q.dur) p.dur = q.dur; if (!p.vid && q.vid) p.vid = q.vid; if ((q.revAt || 0) > (p.revAt || 0)) { p.rev = q.rev; p.revAt = q.revAt; p.revN = Math.max(p.revN || 0, q.revN || 0); } }); });
             m.todayTasks = uni(m.todayTasks, r.todayTasks, t => t.id, (x, y) => { x.completed = x.completed || y.completed; });
             Object.keys(m.weekly || {}).forEach(d => { m.weekly[d] = uni(m.weekly[d], (r.weekly || {})[d], t => t.id, (x, y) => { x.completed = x.completed || y.completed; if (!x.doneOn && y.doneOn) x.doneOn = y.doneOn; x.carried = x.carried || y.carried; }); });
             m.curriculum = uni(m.curriculum.filter(c => !S.hiddenLessons.includes(c.lesson)), (r.curriculum || []).filter(c => !S.hiddenLessons.includes(c.lesson)), c => c.lesson, (x, y) => {
