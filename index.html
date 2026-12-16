@@ -596,7 +596,8 @@
             const D = { qlog: [], weekHistory: {}, activity: [], reviews: [], denemeler: [], wrongs: [], settings: { tyt: '2027-06-19', goals: [] } };
             Object.keys(D).forEach(k => { if (!appData[k]) appData[k] = D[k]; });
             const S = appData.settings;
-            if (S.lastOpen !== today()) { if (S.lastOpen) { appData.todayTasks = appData.todayTasks.filter(t => !t.completed).map(t => ({ ...t, late: true, from: t.from || S.lastOpen })); carryLateWeekly(S); } S.lastOpen = today(); }
+            if (S.lastOpen !== today()) { if (S.lastOpen) appData.todayTasks = appData.todayTasks.filter(t => !t.completed).map(t => ({ ...t, late: true, from: t.from || S.lastOpen })); S.lastOpen = today(); }
+            ensureCarryChain(S);
             if (!S.goals) { S.goals = []; if (S.goalName || S.goalScore) S.goals.push({ id: 'g_old', uni: '', dept: S.goalName || 'Hedef', score: S.goalScore, rank: '' }); }
             const mon = mondayOf(today());
             if (!S.weekStart) S.weekStart = mon;
@@ -676,16 +677,32 @@
         function setQMinPer(v) { appData.settings.qMinPer = Math.max(0.2, Math.min(10, parseFloat(String(v).replace(',', '.')) || 1.5)); saveData(); renderSyncCard(true); }
         function setVideoMin(on) { appData.settings.videoMin = !!on; saveData(); renderSyncCard(true); }
         function lessonOfCamp(camp) { const n = x => x.toLocaleLowerCase('tr').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); const c = appData.curriculum.find(c => c.category === camp.type && n(camp.title).includes(n(c.lesson).replace(/^(tyt|ayt) /, ''))); return c ? c.lesson : camp.title; }
-        function carryLateWeekly(S) {
-            const ws = S.weekStart || mondayOf(S.lastOpen), td = today(), have = new Set(appData.todayTasks.map(t => t.title)); let n = 0;
-            DAYS_TR.forEach((dn, i) => {
-                const d = addDays(ws, i); if (d < S.lastOpen || d >= td) return;
-                (appData.weekly[dn] || []).forEach(t => {
-                    if (t.completed || t.fromToday || t.carried || have.has(t.title)) return; t.carried = true; have.add(t.title); n++;
-                    appData.todayTasks.push({ id: 'c_' + t.id, title: t.title, completed: false, late: true, from: d, srcW: t.id, ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}), ...(t.n ? { n: t.n, lesson: t.lesson, topic: t.topic } : {}) });
+        function weeklyAll() { const a = []; DAYS_TR.forEach(d => (appData.weekly[d] || []).forEach(t => a.push(t))); return a; }
+        function chainOf(t) {
+            const all = weeklyAll(), byId = {}; all.forEach(x => byId[x.id] = x); let root = t, g = 0;
+            while (root.srcW && byId[root.srcW] && g++ < 10) root = byId[root.srcW];
+            const out = [root]; let cur = root; g = 0;
+            while (g++ < 10) { const nx = all.find(x => x.srcW === cur.id); if (!nx) break; out.push(nx); cur = nx; }
+            return out;
+        }
+        // Yapılmayan görev her gün bir sonraki günün kartına kopya olarak taşınır (Pzt -> Sal -> Çar ...)
+        function ensureCarryChain(S) {
+            const ws = S.weekStart || mondayOf(today()), td = today(), oldWeek = ws !== mondayOf(td); let n = 0;
+            appData.todayTasks = appData.todayTasks.filter(t => !(t.srcW && !t.completed));
+            for (let i = 0; i < 7; i++) {
+                const d = addDays(ws, i); if (d >= td) break;
+                const dn = DAYS_TR[i], nn = DAYS_TR[i + 1];
+                (appData.weekly[dn] || []).slice().forEach(t => {
+                    if (t.completed) return;
+                    if (nn) {
+                        const arr = appData.weekly[nn] || (appData.weekly[nn] = []); t.carried = true;
+                        if (!arr.some(x => x.srcW === t.id)) { arr.push({ id: 'cc_' + t.id, title: t.title, completed: false, fromToday: true, srcW: t.id, late: true, from: t.from || d, ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}), ...(t.n ? { n: t.n, lesson: t.lesson, topic: t.topic } : {}) }); n++; }
+                    } else if (oldWeek && !appData.todayTasks.some(x => x.title === t.title)) {
+                        appData.todayTasks.push({ id: 'tl_' + t.id, title: t.title, completed: false, late: true, from: t.from || d, ...(t.kind ? { kind: t.kind } : {}), ...(t.cid ? { cid: t.cid, vid: t.vid } : {}) }); t.carried = true; n++;
+                    }
                 });
-            });
-            if (n) setTimeout(() => toast(n + ' yapılmamış haftalık görev bugüne "Gecikmiş" olarak taşındı.'), 1500);
+            }
+            if (n) setTimeout(() => toast(n + ' yapılmamış görev bir sonraki günün planına taşındı.'), 1500);
         }
         function checkDayChange() { const S = appData.settings; if (S && S.lastOpen && S.lastOpen !== today()) { mergeMissingLessons(); saveData(); } }
         setInterval(checkDayChange, 30000);
@@ -1046,9 +1063,9 @@
                     <div class="${popKey && popKey === (t.id || t.title) ? 'task-pop rounded-lg ' : ''}flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none">
                         <div class="flex items-center space-x-2 overflow-hidden min-w-0">
                             ${popKey && popKey === (t.id || t.title) ? `${[0,45,90,135,180,225,270,315].map(a => `<i class="spark" style="--a:${a}deg"></i>`).join('')}` : ''}<input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${day}', ${idx})" class="w-3.5 h-3.5 text-indigo-600 rounded cursor-pointer">
-                            <div class="min-w-0 flex flex-col"><span class="${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} truncate">${esc(t.title)}</span>${doneLabel(t, day)}</div>
+                            <div class="min-w-0 flex flex-col"><span class="${t.completed ? 'line-through text-slate-500 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200 font-medium'} truncate">${esc(t.title)}</span>${doneLabel(t, day, idx)}</div>
                         </div>
-                        <button onclick="deleteWeeklyTask('${day}', ${idx})" class="text-slate-500 dark:text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                        <div class="flex items-center gap-1 shrink-0">${t.completed ? `<button onclick="openDoneEdit('${day}', ${idx})" aria-label="Hangi gün yapıldığını düzenle" title="Yapıldığı günü düzenle" class="p-1 text-slate-500 dark:text-slate-400 hover:text-indigo-600"><i data-lucide="calendar-check" class="w-4 h-4"></i></button>` : ''}<button onclick="deleteWeeklyTask('${day}', ${idx})" aria-label="Sil" class="p-1 text-slate-500 dark:text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>
                     </div>
                 `).join('');
 
@@ -1075,18 +1092,19 @@
         function toggleWeeklyTask(day, index, pid) {
             const s0 = pid ? null : lightSnap(), tn = DAYS_TR[(new Date().getDay() + 6) % 7];
             const t = appData.weekly[day][index]; t.completed = !t.completed; t.doneOn = t.completed ? today() : null;
+            const ch = chainOf(t), root = ch[0]; ch.forEach(o => { if (o !== t) { o.completed = t.completed; o.doneOn = t.doneOn; } });
             if (!videoOf(t)) t.completed ? logAct('task', t.title) : unlogAct('task', t.title);
             afterTaskToggle(t, pid);
             let extra = '';
             if (t.kind === 'solve' && t.n) {
                 const L = dayRec(today()); L.ql = L.ql || {};
-                if (t.completed && !t.counted) {
-                    L.q = (L.q || 0) + t.n; L.ql[t.lesson] = (L.ql[t.lesson] || 0) + t.n; t.counted = today(); extra = ' · ' + t.n + ' soru bugüne eklendi';
-                    if (qMinOn()) { const m = Math.max(1, Math.round(t.n * qMinPer())); L.total = (L.total || 0) + m; L.lessons = L.lessons || {}; L.lessons[t.lesson] = (L.lessons[t.lesson] || 0) + m; t.countedMin = { d: today(), k: t.lesson, m }; extra += ' (' + m + ' dk)'; }
+                if (t.completed && !root.counted) {
+                    L.q = (L.q || 0) + t.n; L.ql[t.lesson] = (L.ql[t.lesson] || 0) + t.n; root.counted = today(); extra = ' · ' + t.n + ' soru bugüne eklendi';
+                    if (qMinOn()) { const m = Math.max(1, Math.round(t.n * qMinPer())); L.total = (L.total || 0) + m; L.lessons = L.lessons || {}; L.lessons[t.lesson] = (L.lessons[t.lesson] || 0) + m; root.countedMin = { d: today(), k: t.lesson, m }; extra += ' (' + m + ' dk)'; }
                 }
-                else if (!t.completed && t.counted) {
-                    const R = dayRec(t.counted); R.ql = R.ql || {}; R.q = Math.max(0, (R.q || 0) - t.n); R.ql[t.lesson] = Math.max(0, (R.ql[t.lesson] || 0) - t.n); t.counted = null;
-                    if (t.countedMin) { const M = dayRec(t.countedMin.d), k = t.countedMin.k; M.total = Math.max(0, (M.total || 0) - t.countedMin.m); M.lessons[k] = Math.max(0, (M.lessons[k] || 0) - t.countedMin.m); if (!M.lessons[k]) delete M.lessons[k]; t.countedMin = null; }
+                else if (!t.completed && root.counted) {
+                    const R = dayRec(root.counted); R.ql = R.ql || {}; R.q = Math.max(0, (R.q || 0) - t.n); R.ql[t.lesson] = Math.max(0, (R.ql[t.lesson] || 0) - t.n); root.counted = null;
+                    if (root.countedMin) { const M = dayRec(root.countedMin.d), k = root.countedMin.k; M.total = Math.max(0, (M.total || 0) - root.countedMin.m); M.lessons[k] = Math.max(0, (M.lessons[k] || 0) - root.countedMin.m); if (!M.lessons[k]) delete M.lessons[k]; root.countedMin = null; }
                 }
             }
             saveData(); if (typeof dayEd !== 'undefined' && dayEd.day === day && !document.getElementById('day-editor').classList.contains('hidden')) renderDayPlan();
@@ -1095,8 +1113,9 @@
         }
 
         function deleteWeeklyTask(day, index) {
-            const s0 = JSON.stringify(appData); appData.weekly[day].splice(index, 1);
-            saveData(); toastUndo('Görev silindi.', s0);
+            const s0 = JSON.stringify(appData), t = appData.weekly[day][index], ch = t ? chainOf(t) : [], ids = new Set(ch.map(x => x.id));
+            if (ch.length > 1) DAYS_TR.forEach(d => { appData.weekly[d] = (appData.weekly[d] || []).filter(x => !ids.has(x.id)); }); else appData.weekly[day].splice(index, 1);
+            saveData(); toastUndo(ch.length > 1 ? 'Görev ve taşınan kopyaları silindi.' : 'Görev silindi.', s0);
         }
 
 
@@ -1136,7 +1155,7 @@
         }
         function renderDayPlan() {
             const d = dayEd.day, tasks = appData.weekly[d] || [], el = document.getElementById('de-plan');
-            el.innerHTML = tasks.length ? tasks.map((t, i) => `<div class="${popKey && popKey === (t.id || t.title) ? 'task-pop rounded-lg ' : ''}flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none"><label class="flex items-center gap-2 min-w-0 flex-1"><input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${d}', ${i})" class="w-4 h-4 shrink-0 rounded"><span class="min-w-0 flex flex-col"><span class="${t.completed ? 'line-through text-slate-500' : 'text-slate-900 dark:text-slate-100 font-medium'} truncate">${esc(t.title)}</span>${doneLabel(t, d)}</span></label><button onclick="deDel(${i})" aria-label="Sil" class="shrink-0 p-1 text-slate-500 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>`).join('') : '<div class="text-center text-xs text-slate-600 dark:text-slate-400 py-3">Bu gün için henüz bir şey yok. Aşağıdan ekle.</div>';
+            el.innerHTML = tasks.length ? tasks.map((t, i) => `<div class="${popKey && popKey === (t.id || t.title) ? 'task-pop rounded-lg ' : ''}flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 last:border-none"><label class="flex items-center gap-2 min-w-0 flex-1"><input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleWeeklyTask('${d}', ${i})" class="w-4 h-4 shrink-0 rounded"><span class="min-w-0 flex flex-col"><span class="${t.completed ? 'line-through text-slate-500' : 'text-slate-900 dark:text-slate-100 font-medium'} truncate">${esc(t.title)}</span>${doneLabel(t, d, i)}</span></label>${t.completed ? `<button onclick="openDoneEdit('${d}', ${i})" aria-label="Hangi gün yapıldığını düzenle" title="Yapıldığı günü düzenle" class="shrink-0 p-1 text-slate-500 hover:text-indigo-600"><i data-lucide="calendar-check" class="w-4 h-4"></i></button>` : ''}<button onclick="deDel(${i})" aria-label="Sil" class="shrink-0 p-1 text-slate-500 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>`).join('') : '<div class="text-center text-xs text-slate-600 dark:text-slate-400 py-3">Bu gün için henüz bir şey yok. Aşağıdan ekle.</div>';
             lucide.createIcons();
         }
         function deDel(i) { deleteWeeklyTask(dayEd.day, i); renderDayPlan(); }
@@ -1577,7 +1596,7 @@
             if (!v.completed && v.logged) { const R = dayRec(v.logged.d), k = v.logged.k; R.total = Math.max(0, R.total - v.logged.m); R.lessons[k] = Math.max(0, (R.lessons[k] || 0) - v.logged.m); if (!R.lessons[k]) delete R.lessons[k]; v.logged = null; }
             const linked = t => { const f = videoOf(t); return f && f.v === v; };
             appData.todayTasks.forEach(t => { if (linked(t)) t.completed = v.completed; });
-            Object.values(appData.weekly).forEach(a => a.forEach(t => { if (t.kind !== 'solve' && linked(t)) t.completed = v.completed; }));
+            Object.values(appData.weekly).forEach(a => a.forEach(t => { if (t.kind !== 'solve' && linked(t)) { if (t.completed !== v.completed) t.doneOn = v.completed ? today() : null; t.completed = v.completed; } }));
             if (v.completed) {
                 const n = x => x.toLocaleLowerCase('tr').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(), vt = n(v.title);
                 const ls = appData.curriculum.filter(c => c.category === camp.type), pref = ls.filter(c => n(camp.title).includes(n(c.lesson).replace(/^(tyt|ayt) /, '')));
@@ -1693,7 +1712,7 @@
 
         // ===== Etkinlik günlüğü =====
         function logAct(type, text) { const a = appData.activity || (appData.activity = []); a.push({ d: today(), type, text, t: Date.now() }); if (a.length > 4000) a.splice(0, a.length - 4000); }
-        function unlogAct(type, text) { const a = appData.activity || []; for (let i = a.length - 1; i >= 0; i--) if (a[i].d === today() && a[i].type === type && a[i].text === text) { a.splice(i, 1); break; } }
+        function unlogAct(type, text) { const a = appData.activity || []; for (const any of [false, true]) { for (let i = a.length - 1; i >= 0; i--) if ((any || a[i].d === today()) && a[i].type === type && a[i].text === text) { a.splice(i, 1); return; } } }
         function toggleTodayTask(id) {
             const t = appData.todayTasks.find(x => x.id === id); if (!t) return;
             const s0 = lightSnap();
@@ -1709,12 +1728,38 @@
             if (t.completed) toastUndo(t.late ? 'Gecikmiş görev bugüne (' + DAYS_TR[(new Date().getDay() + 6) % 7] + ') yazıldı.' : 'Görev tamamlandı.', s0, true);
         }
         // Bugün planında yapılan görev, yapıldığı günün haftalık kartında da tikli görünür
+        function doneDates() { const ws = appData.settings.weekStart || mondayOf(today()); return [...Array(7)].map((_, i) => addDays(ws, i)).filter(d => d <= today()); }
+        function openDoneEdit(day, idx) {
+            const t = (appData.weekly[day] || [])[idx]; if (!t) return; const cur = t.doneOn || addDays(appData.settings.weekStart || mondayOf(today()), DAYS_TR.indexOf(day));
+            doneEd = { day, idx };
+            document.getElementById('done-card').innerHTML = `<div class="flex items-start justify-between gap-3"><div><div class="text-lg font-extrabold text-slate-900 dark:text-slate-100">Hangi gün yaptın?</div><div class="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-1 break-words">${esc(t.title)}</div></div><button onclick="closeDoneEdit()" aria-label="Kapat" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+                <div class="mt-4 grid grid-cols-2 gap-2">${doneDates().map(d => `<button onclick="setDoneDay('${d}')" class="px-3 py-3 rounded-2xl text-sm font-bold text-left active:scale-95 ${d === cur ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100'}">${dayFull(d)}<div class="text-[11px] font-semibold ${d === cur ? 'text-indigo-100' : 'text-slate-600 dark:text-slate-400'}">${new Date(d + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}${d === today() ? ' · bugün' : ''}${d === addDays(appData.settings.weekStart || mondayOf(today()), DAYS_TR.indexOf(day)) ? ' · planlı gün' : ''}</div></button>`).join('')}</div>
+                <p class="mt-3 text-[11px] font-medium text-slate-600 dark:text-slate-400">Seçtiğin güne soru sayısı, çalışma süresi ve takvim kaydı da taşınır.</p>`;
+            document.getElementById('done-modal').classList.remove('hidden'); lucide.createIcons();
+        }
+        let doneEd = null;
+        function closeDoneEdit() { document.getElementById('done-modal').classList.add('hidden'); doneEd = null; }
+        function setDoneDay(nd) {
+            if (!doneEd) return; const t = (appData.weekly[doneEd.day] || [])[doneEd.idx]; if (!t) return;
+            const od = t.doneOn || addDays(appData.settings.weekStart || mondayOf(today()), DAYS_TR.indexOf(doneEd.day)); closeDoneEdit();
+            if (od === nd) return; const s0 = lightSnap();
+            const mv = (from, to, key, min) => { const A = dayRec(from), B = dayRec(to); A.total = Math.max(0, (A.total || 0) - min); A.lessons[key] = Math.max(0, (A.lessons[key] || 0) - min); if (!A.lessons[key]) delete A.lessons[key]; B.total = (B.total || 0) + min; B.lessons[key] = (B.lessons[key] || 0) + min; };
+            const root = chainOf(t)[0], f = videoOf(t), acts = appData.activity || [];
+            acts.forEach(a => { if (a.d === od && ((a.type === 'task' && a.text === t.title) || (f && a.type === 'video' && a.text === `${f.camp.title}: ${f.v.title}`))) a.d = nd; });
+            if (f && f.v.logged && f.v.logged.d === od) { mv(od, nd, f.v.logged.k, f.v.logged.m); f.v.logged.d = nd; }
+            if (root.counted === od && t.n) { const A = dayRec(od), B = dayRec(nd); A.ql = A.ql || {}; B.ql = B.ql || {}; A.q = Math.max(0, (A.q || 0) - t.n); A.ql[t.lesson] = Math.max(0, (A.ql[t.lesson] || 0) - t.n); B.q = (B.q || 0) + t.n; B.ql[t.lesson] = (B.ql[t.lesson] || 0) + t.n; root.counted = nd; }
+            if (root.countedMin && root.countedMin.d === od) { mv(od, nd, root.countedMin.k, root.countedMin.m); root.countedMin.d = nd; }
+            chainOf(t).forEach(o => { if (o.completed) o.doneOn = nd; }); saveData(); if (typeof dayEd !== 'undefined' && dayEd.day && !document.getElementById('day-editor').classList.contains('hidden')) renderDayPlan();
+            toastUndo('Yapıldığı gün ' + dayFull(nd) + ' olarak güncellendi.', s0, true);
+        }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && doneEd) closeDoneEdit(); });
         function dayShort(d) { return ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][(new Date(d + 'T12:00:00').getDay() + 6) % 7]; }
         function dayFull(d) { return DAYS_TR[(new Date(d + 'T12:00:00').getDay() + 6) % 7]; }
-        function doneLabel(t, day) {
+        function doneLabel(t, day, idx) {
             const cd = addDays(appData.settings.weekStart || mondayOf(today()), DAYS_TR.indexOf(day));
-            if (t.completed && t.doneOn && t.doneOn !== cd) { const late = t.doneOn > cd; return `<span class="mt-0.5 self-start px-1.5 py-0.5 rounded-md text-[10px] font-bold ${late ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-300'}">${late ? 'Geç yaptın' : 'Erken yaptın'} · ${dayFull(t.doneOn)}</span>`; }
-            if (!t.completed && t.carried) return '<span class="mt-0.5 self-start px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300">Gecikti · bugüne taşındı</span>';
+            if (t.completed && t.doneOn && t.doneOn !== cd) { const late = t.doneOn > cd; return `<${idx != null ? `button onclick="openDoneEdit('${day}', ${idx})" aria-label="Yapıldığı günü düzenle"` : 'span'} class="mt-0.5 self-start px-1.5 py-0.5 rounded-md text-[10px] font-bold text-left ${late ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-300'}">${late ? 'Geç yaptın' : 'Erken yaptın'} · ${dayFull(t.doneOn)}</${idx != null ? 'button' : 'span'}>`; }
+            if (!t.completed && t.carried) return '<span class="mt-0.5 self-start px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300">Gecikti · sonraki güne taşındı</span>';
+            if (!t.completed && t.late && t.from) return `<span class="mt-0.5 self-start px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-300">Gecikmiş · ${dayFull(t.from)}</span>`;
             return '';
         }
         function mirrorToWeekly(t) {
@@ -2469,6 +2514,7 @@ grant execute on function public.get_data(text), public.put_data(text, jsonb) to
             }
         };
     </script>
+<div id="done-modal" class="hidden fixed inset-0 z-[78] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onclick="if(event.target===this)closeDoneEdit()" role="dialog" aria-label="Yapıldığı günü seç"><div id="done-card" class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto"></div></div>
 <div id="badge-modal" class="hidden fixed inset-0 z-[78] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onclick="if(event.target===this)closeBadge()" role="dialog" aria-label="Başarım ayrıntısı"><div id="badge-card" class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto"></div></div>
 <div id="focus-ov" class="hidden fixed inset-0 z-[80] bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center" role="dialog" aria-label="Odak modu">
         <button onclick="closeFocus()" aria-label="Kapat" class="absolute top-4 right-4 p-3 rounded-2xl bg-slate-800 hover:bg-slate-700"><i data-lucide="x" class="w-6 h-6"></i></button>
